@@ -33,6 +33,10 @@
         <Filename Value="lazupdate.version.pas"/>
         <UnitName Value="LazUpdate.Version"/>
       </Item>
+      <Item>
+        <Filename Value="lazupdate.download.pas"/>
+        <UnitName Value="LazUpdate.Download"/>
+      </Item>
     </Files>
     <RequiredPkgs>
       <Item>

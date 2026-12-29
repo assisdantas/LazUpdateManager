@@ -122,7 +122,7 @@ begin
   FFolder := IncludeTrailingPathDelimiter(GetTempDir(False)) +
     Format('lazupdate-check-%d', [GetProcessID]);
   ForceDirectories(FFolder);
-  SetCurrentDir(FFolder); // o componente grava "version" no diretório corrente
+  SetCurrentDir(FFolder);
   FManager := TLazUpdateManager.Create(nil);
   FServer := TServerThread.Create;
   for Attempt := 1 to 50 do
@@ -141,7 +141,6 @@ begin
   FServer.Stop;
   FreeAndNil(FServer);
   FreeAndNil(FManager);
-  DeleteFile('version');
   SetCurrentDir(FPreviousFolder);
   RemoveDir(FFolder);
 end;

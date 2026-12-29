@@ -32,12 +32,26 @@ O restante do documento descreve o commit auditado, e os números de linha se re
 | A1 | Corrigido: leitura da versão pela API Unicode |
 | A2 | Corrigido: sem informação de versão, `GetExeVersion` devolve texto vazio e vale o `CurrentVersion` definido pela aplicação |
 | A3 | Corrigido: conteúdo inválido não gera exceção nem é tratado como atualização |
-| A4 | Parcial: em falhas, `LatestVersion` fica vazio; ainda falta distinguir falha de "sem atualização" |
+| A4 | Corrigido: `LastError` e o evento `OnVerifyVersionError` distinguem falha de "sem atualização" |
+| C2 | Corrigido: transferência incompleta gera erro, inclusive em respostas `chunked` |
+| A5 | Corrigido: `ReadTimeout`, com padrão de 30 segundos sem receber dados |
+| A6 | Corrigido: o arquivo já está fechado quando `OnDownloadFinished` dispara |
+| A7 | Corrigido: o download usa um arquivo `.part` e só substitui o destino no final |
+| M1 | Corrigido: falha ao criar o arquivo chega a `OnDownloadError` com a mensagem real |
+| M2 | Corrigido: o cliente HTTP é sempre liberado |
+| M3 | Corrigido: a versão é lida em memória, sem o arquivo `version` |
+| M5 | Parcial: uma segunda chamada durante o download é ignorada; a operação continua síncrona |
 | E3 | Parcial: testes em `tests/`; falta a integração contínua |
 
-Os 16 testes passaram em Windows de 32 e 64 bits (FPC 3.2.2), sem vazamento de memória. Contra o componente original, falharam 5 dos 7 testes de `TTestUpdateManager` em 32 bits e 2 dos 7 em 64 bits.
+Os 39 testes passaram em Windows de 32 e 64 bits (FPC 3.2.2), sem vazamento de memória. Corte e travamento da conexão também foram verificados manualmente em HTTPS, em 64 bits. Disco cheio não foi testado.
 
-**Mudanças de comportamento:** versões com mais de quatro segmentos, sinal ou sufixo (como `1.0.1-beta`) são inválidas. Antes, uma versão inválida gerava `EConvertError`; agora, `CheckForUpdates` devolve `False` e mostra a mensagem de erro se `ShowMessageVerifyVersionError` estiver ativo.
+**Mudanças de comportamento:**
+
+- Versões com mais de quatro segmentos, sinal ou sufixo (como `1.0.1-beta`) são inválidas. Antes, uma versão inválida gerava `EConvertError`; agora, `CheckForUpdates` devolve `False`, preenche `LastError` e dispara `OnVerifyVersionError`.
+- `DownloadNewVersion` recusa arquivo vazio e respostas sem `Content-Length` nem `chunked`, porque não há como confirmar que chegaram inteiras.
+- `OnDownloadFinished` e `OnDownloadError` disparam depois que o formulário de progresso fecha. Uma exceção no código do evento chega à aplicação, em vez de ser tratada como erro de download.
+- Falhas ao criar o arquivo de destino não geram mais exceção: chegam a `OnDownloadError` ou, no changelog, a `LastError` com resultado `False`.
+- O arquivo `version` não é mais criado no diretório corrente.
 
 ### Como as evidências foram obtidas
 

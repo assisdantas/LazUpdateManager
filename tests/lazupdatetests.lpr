@@ -5,7 +5,7 @@ program lazupdatetests;
 uses
   {$IFDEF UNIX}cthreads,{$ENDIF}
   Interfaces, Forms, consoletestrunner,
-  TestVersion, TestUpdateManager;
+  TestVersion, TestUpdateManager, TestDownload;
 
 {$R *.res}
 

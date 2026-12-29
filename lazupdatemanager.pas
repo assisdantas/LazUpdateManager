@@ -5,8 +5,8 @@ unit LazUpdateManager;
 interface
 
 uses
-  Classes, SysUtils, fphttpclient, opensslsockets, openssl, LCLType, Dialogs, uformupdate, Forms,
-  LazUpdate.Version;
+  Classes, SysUtils, LCLType, Dialogs, uformupdate, Forms,
+  LazUpdate.Version, LazUpdate.Download;
 
 type
   TDownloadFinishedEvent = procedure(Sender: TObject; const FilePath: string) of object;
@@ -30,9 +30,13 @@ type
       DownloadingForm: TfrmUpdates;
       FOnDownloadFinished: TDownloadFinishedEvent;
       FOnDownloadError: TDownloadErrorEvent;
+      FOnVerifyVersionError: TDownloadErrorEvent;
+      FLastError: string;
+      FReadTimeout: Integer;
       function IsNewerVersion(const ANew, ACurrent: string): Boolean;
-      procedure ShowInvalidVersion(const AVersion: string);
-		  function ReadLatestVersion(const versionFileName: string): string;
+      procedure VerifyVersionFailed(const AMessage: string);
+      procedure InvalidVersion(const AVersion: string);
+      function CreateDownloader: TUpdateDownloader;
 		  function ConvertToPercent(maxValue, curValue: real): string;
 		  function ConvertToMegabyte(curValue: real): Double;
 		  procedure DownloadException(Sender: TObject; E: Exception);
@@ -48,6 +52,8 @@ type
       function CheckForUpdates: boolean;
       procedure DownloadNewVersion;
       function GetChangeLogFile: boolean;
+      { Erro da última operação; vazio quando ela terminou sem falhas. }
+      property LastError: string read FLastError;
     published
       property VersionFileURL: string read FVersionFileUrl write FVersionFileUrl;
       property LatestFileURL: string read FLatestFileUrl write FLatestFileUrl;
@@ -64,6 +70,9 @@ type
       property ShowMessageGetChangeLogError: boolean read FShowMessageGetChangeLogError write FShowMessageGetChangeLogError;
       property OnDownloadFinished: TDownloadFinishedEvent read FOnDownloadFinished write FOnDownloadFinished;
       property OnDownloadError: TDownloadErrorEvent read FOnDownloadError write FOnDownloadError;
+      property OnVerifyVersionError: TDownloadErrorEvent read FOnVerifyVersionError write FOnVerifyVersionError;
+      { Tempo máximo, em milissegundos, sem receber dados. Zero: sem limite. }
+      property ReadTimeout: Integer read FReadTimeout write FReadTimeout default DefaultReadTimeout;
   end;
 
 procedure Register;
@@ -83,27 +92,41 @@ var
 begin
   Result := False;
   if not TryParseVersion(ACurrent, CurrentNumber) then
-    ShowInvalidVersion(ACurrent)
+    InvalidVersion(ACurrent)
   else if TryParseVersion(ANew, NewNumber) then
     Result := CompareVersionNumbers(NewNumber, CurrentNumber) > 0
-  else if ANew <> '' then // vazio: GetLatestVersion já tratou a falha
-    ShowInvalidVersion(ANew);
+  else
+    InvalidVersion(ANew);
 end;
 
-procedure TLazUpdateManager.ShowInvalidVersion(const AVersion: string);
+procedure TLazUpdateManager.VerifyVersionFailed(const AMessage: string);
+begin
+  FLastError := AMessage;
+  if Assigned(FOnVerifyVersionError) then
+    FOnVerifyVersionError(Self, AMessage);
+  if ShowMessageVerifyVersionError then
+    MessageDlg('',
+      MessageVerifyVersionError + #13 + AMessage,
+      mtWarning, [mbOk], 0, mbOk);
+end;
+
+procedure TLazUpdateManager.InvalidVersion(const AVersion: string);
 const
   MaxShown = 60;
 begin
-  if ShowMessageVerifyVersionError then
-    MessageDlg('',
-      MessageVerifyVersionError + #13 +
-      'Versão inválida: "' + Copy(AVersion, 1, MaxShown) + '"',
-      mtWarning, [mbOk], 0, mbOk);
+  VerifyVersionFailed('Versão inválida: "' + Copy(AVersion, 1, MaxShown) + '"');
+end;
+
+function TLazUpdateManager.CreateDownloader: TUpdateDownloader;
+begin
+  Result := TUpdateDownloader.Create;
+  Result.ReadTimeout := FReadTimeout;
 end;
 
 constructor TLazUpdateManager.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
+  FReadTimeout := DefaultReadTimeout;
 end;
 
 function TLazUpdateManager.GetExeVersion: string;
@@ -120,62 +143,42 @@ end;
 
 function TLazUpdateManager.GetLatestVersion: string;
 var
-  HTTPCliente: TFPHTTPClient;
-  NewVersionFile: TFileStream;
+  Downloader: TUpdateDownloader;
+  Content: TStringStream;
+  LineEnd: Integer;
 begin
   Result := '';
+  FLastError := '';
   if (FVersionFileUrl = '') then
   begin
-    MessageDlg('Atualização',
-      'Defina a URL de download e o nome do arquivo de atualização.',
-      mtWarning, [mbOk], 0, mbOk);
+    FLastError := 'Defina a URL do arquivo de versão.';
+    MessageDlg('Atualização', FLastError, mtWarning, [mbOk], 0, mbOk);
     Exit;
   end;
 
-  InitSSLInterface;
-
-  HTTPCliente := TFPHTTPClient.Create(nil);
-  NewVersionFile := TFileStream.Create('version', fmCreate or fmOpenWrite);
-
+  Downloader := nil;
+  Content := TStringStream.Create('');
   try
+    Downloader := CreateDownloader;
     try
-	     HTTPCliente.AllowRedirect := True;
-	     HTTPCliente.Get(VersionFileURL, NewVersionFile);
+      Downloader.Get(VersionFileURL, Content, False);
     except
       on E: Exception do
       begin
-        if ShowMessageVerifyVersionError then
-          MessageDlg('',
-            MessageVerifyVersionError + #13 + E.Message,
-            mtWarning,
-            [mbOk], 0, mbOk);
+        VerifyVersionFailed(E.Message);
+        Exit;
       end;
-		end;
-	finally
-    NewVersionFile.Free;
-    HTTPCliente.Free;
-
-    Result := ReadLatestVersion('version');
-	end;
-end;
-
-function TLazUpdateManager.ReadLatestVersion(const versionFileName: string
-  ): string;
-var
-  FVersion: TextFile;
-  FVersionLine: String;
-begin
-  Result := '';
-  AssignFile(FVersion, VersionFileName);
-  try
-    Reset(FVersion);
-    if not Eof(FVersion) then
-    begin
-      ReadLn(FVersion, FVersionLine);
-      Result := FVersionLine;
     end;
+
+    // A versão fica na primeira linha
+    Result := Content.DataString;
+    LineEnd := 1;
+    while (LineEnd <= Length(Result)) and not (Result[LineEnd] in [#10, #13]) do
+      Inc(LineEnd);
+    SetLength(Result, LineEnd - 1);
   finally
-    CloseFile(FVersion);
+    Downloader.Free;
+    Content.Free;
   end;
 end;
 
@@ -189,7 +192,7 @@ begin
     CurrentVersion := ExeVersion;
   LatestVersion := GetLatestVersion;
 
-  Result := IsNewerVersion(LatestVersion, CurrentVersion);
+  Result := (FLastError = '') and IsNewerVersion(LatestVersion, CurrentVersion);
 end;
 
 function TLazUpdateManager.ConvertToPercent(maxValue, curValue: real): string;
@@ -209,53 +212,57 @@ end;
 
 procedure TLazUpdateManager.DownloadNewVersion;
 var
-  HTTPCliente: TFPHTTPClient;
-  NewVersionFile: TFileStream;
+  Downloader: TUpdateDownloader;
+  Finished: Boolean;
 begin
+  // O formulário de progresso não é modal e permite uma segunda chamada
+  if Assigned(DownloadingForm) then
+    Exit;
+
+  FLastError := '';
   if (FLatestFileUrl = '') or (FDownloadFileName = '') then
   begin
-    MessageDlg('Atualização',
-      'Defina a URL de download e o nome do arquivo de atualização.',
-      mtWarning, [mbOk], 0, mbOk);
+    FLastError := 'Defina a URL de download e o nome do arquivo de atualização.';
+    MessageDlg('Atualização', FLastError, mtWarning, [mbOk], 0, mbOk);
     Exit;
   end;
 
+  Finished := False;
+  Downloader := nil;
   DownloadingForm := TfrmUpdates.Create(nil);
   try
     DownloadingForm.Show;
-    InitSSLInterface;
-
-    HTTPCliente := TFPHTTPClient.Create(nil);
-    NewVersionFile := TFileStream.Create(DownloadFileName, fmCreate or fmOpenWrite);
-
+    Downloader := CreateDownloader;
+    Downloader.OnProgress := @ClientDataReceived;
     try
-	    HTTPCliente.AllowRedirect := True;
-	    HTTPCliente.OnDataReceived := @ClientDataReceived;
-	    HTTPCliente.Get(LatestFileURL, NewVersionFile);
-      if Assigned(FOnDownloadFinished) then
-        FOnDownloadFinished(Self, DownloadFileName);
-      if ShowMessageEndDownload then
-      MessageDlg('',
-        MessageEndDownload,
-        mtInformation,
-        [mbOk], 0, mbOk);
+      Downloader.GetToFile(LatestFileURL, DownloadFileName, True);
+      Finished := True;
     except
       on E: Exception do
-      begin
-        if Assigned(FOnDownloadError) then
-          FOnDownloadError(Self, E.Message);
-        if ShowMessageErrorDownload then
-          MessageDlg('',
-            MessageErrorDownload + #13 + E.Message,
-            mtWarning,
-            [mbOk], 0, mbOk);
-      end;
-		end;
-	finally
-    NewVersionFile.Free;
-    HTTPCliente.Free;
-    DownloadingForm.Free;
-	end;
+        FLastError := E.Message;
+    end;
+  finally
+    Downloader.Free;
+    FreeAndNil(DownloadingForm);
+  end;
+
+  // Neste ponto o arquivo já está fechado e pode ser usado nos eventos
+  if Finished then
+  begin
+    if Assigned(FOnDownloadFinished) then
+      FOnDownloadFinished(Self, DownloadFileName);
+    if ShowMessageEndDownload then
+      MessageDlg('', MessageEndDownload, mtInformation, [mbOk], 0, mbOk);
+  end
+  else
+  begin
+    if Assigned(FOnDownloadError) then
+      FOnDownloadError(Self, FLastError);
+    if ShowMessageErrorDownload then
+      MessageDlg('',
+        MessageErrorDownload + #13 + FLastError,
+        mtWarning, [mbOk], 0, mbOk);
+  end;
 end;
 
 procedure TLazUpdateManager.DownloadException(Sender: TObject; E: Exception);
@@ -298,42 +305,35 @@ end;
 
 function TLazUpdateManager.GetChangeLogFile: boolean;
 var
-  HTTPCliente: TFPHTTPClient;
-  NewVersionFile: TFileStream;
+  Downloader: TUpdateDownloader;
 begin
   Result := False;
+  FLastError := '';
   if (FChangelogUrl = '') or (FChangeLogFilename = '') then
   begin
-    MessageDlg('ChangeLog',
-      'Defina a URL de download e o nome do arquivo de changelog.',
-      mtWarning, [mbOk], 0, mbOk);
+    FLastError := 'Defina a URL de download e o nome do arquivo de changelog.';
+    MessageDlg('ChangeLog', FLastError, mtWarning, [mbOk], 0, mbOk);
     Exit;
   end;
-  InitSSLInterface;
 
-  HTTPCliente := TFPHTTPClient.Create(nil);
-  NewVersionFile := TFileStream.Create(ChangeLogFileName, fmCreate or fmOpenWrite);
-
+  Downloader := CreateDownloader;
   try
     try
-	    HTTPCliente.AllowRedirect := True;
-	    HTTPCliente.Get(ChangeLogURL, NewVersionFile);
+      Downloader.GetToFile(ChangeLogURL, ChangeLogFileName, False);
       Result := True;
     except
       on E: Exception do
       begin
+        FLastError := E.Message;
         if ShowMessageGetChangeLogError then
           MessageDlg('',
-            MessageGetChangeLogError + #13 + E.Message,
-            mtWarning,
-            [mbOk], 0, mbOk
-          );
+            MessageGetChangeLogError + #13 + FLastError,
+            mtWarning, [mbOk], 0, mbOk);
       end;
-		end;
-	finally
-    NewVersionFile.Free;
-    HTTPCliente.Free;
-	end;
+    end;
+  finally
+    Downloader.Free;
+  end;
 end;
 
 end.

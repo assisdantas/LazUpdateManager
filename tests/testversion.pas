@@ -12,7 +12,7 @@ type
   private
     procedure CheckCompare(const A, B: string; AExpected: Integer);
     procedure CheckInvalid(const AText: string);
-    procedure CheckCopiedExecutable(const AFolder: UnicodeString);
+    procedure CheckCopiedFile(const AFolder: UnicodeString);
   published
     procedure ComparesNumerically;
     procedure MissingSegmentsAreZero;
@@ -37,7 +37,7 @@ begin
     Count := FileRead(ASource, Buffer, SizeOf(Buffer));
     if Count > 0 then
       if FileWrite(ADest, Buffer, Count) <> Count then
-        raise Exception.Create('Falha ao copiar o executável');
+        raise Exception.Create('Falha ao copiar o arquivo');
   until Count <= 0;
 end;
 
@@ -98,10 +98,10 @@ begin
   CheckCompare(' 1.2.3'#13, '1.2.3', 0);
 end;
 
-procedure TTestVersion.CheckCopiedExecutable(const AFolder: UnicodeString);
+procedure TTestVersion.CheckCopiedFile(const AFolder: UnicodeString);
 var
-  Folder, Target: UnicodeString;
-  Version: string;
+  Source, Folder, Target: UnicodeString;
+  Expected, Version: string;
   HSource, HDest: THandle;
 begin
   {$IFNDEF WINDOWS}
@@ -109,13 +109,16 @@ begin
   {$ENDIF}
   Folder := IncludeTrailingPathDelimiter(UnicodeString(GetTempDir(False))) +
     UnicodeString(Format('lazupdate-%d-', [GetProcessID])) + AFolder;
-  Target := Folder + PathDelim + 'app.exe';
+  Target := Folder + PathDelim + 'app.dll';
+  // Arquivo pequeno: copiar o próprio executável leva segundos com antivírus
+  Source := UnicodeString(GetEnvironmentVariable('SystemRoot')) + '\System32\version.dll';
+  AssertTrue('ler original', TryGetFileVersion(Source, Expected));
   AssertTrue('criar pasta', ForceDirectories(Folder));
   try
-    HSource := FileOpen(ExecutableFileName, fmOpenRead or fmShareDenyNone);
+    HSource := FileOpen(Source, fmOpenRead or fmShareDenyNone);
     HDest := FileCreate(Target);
     try
-      AssertTrue('abrir executável', HSource <> THandle(-1));
+      AssertTrue('abrir original', HSource <> THandle(-1));
       AssertTrue('criar cópia', HDest <> THandle(-1));
       CopyHandle(HSource, HDest);
     finally
@@ -123,7 +126,7 @@ begin
       FileClose(HDest);
     end;
     AssertTrue('ler versão', TryGetFileVersion(Target, Version));
-    AssertEquals('1.0.0.0', Version);
+    AssertEquals(Expected, Version);
   finally
     DeleteFile(Target);
     RemoveDir(Folder);
@@ -132,17 +135,17 @@ end;
 
 procedure TTestVersion.ReadsVersionFromPlainPath;
 begin
-  CheckCopiedExecutable('Update');
+  CheckCopiedFile('Update');
 end;
 
 procedure TTestVersion.ReadsVersionFromAccentedPath;
 begin
-  CheckCopiedExecutable('Atualiza'#$00E7#$00E3'o');
+  CheckCopiedFile('Atualiza'#$00E7#$00E3'o');
 end;
 
 procedure TTestVersion.ReadsVersionFromNonAnsiPath;
 begin
-  CheckCopiedExecutable(#$65E5#$672C);
+  CheckCopiedFile(#$65E5#$672C);
 end;
 
 procedure TTestVersion.FileWithoutVersionInfo;

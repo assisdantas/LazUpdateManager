@@ -45,6 +45,16 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="TestUpdateManager"/>
       </Unit>
+      <Unit>
+        <Filename Value="testdownload.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="TestDownload"/>
+      </Unit>
+      <Unit>
+        <Filename Value="rawserver.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="RawServer"/>
+      </Unit>
     </Units>
   </ProjectOptions>
   <CompilerOptions>
