@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows ${{ matrix.bits }} bits
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Hashes publicados em https://www.lazarus-ide.org/index.php?page=checksums
+        include:
+          - bits: 32
+            sha256: 81DA36A9AEAFEE55EAE29AAA636CCDB009F2BCEEE3215A87EC99F6F3F81B709E
+          - bits: 64
+            sha256: ED25EE171D55E23CF14E0633159FDD2325EFBA56E186F8AB817AD3BF97D267D7
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Instalar Lazarus 4.8 e FPC 3.2.2
+        shell: pwsh
+        run: |
+          $file = "$env:RUNNER_TEMP\lazarus.exe"
+          $url = 'https://downloads.sourceforge.net/project/lazarus/Lazarus%20Windows%20${{ matrix.bits }}%20bits/Lazarus%204.8/lazarus-4.8-fpc-3.2.2-win${{ matrix.bits }}.exe'
+          curl.exe --fail --silent --show-error --location --retry 5 --retry-all-errors --output $file $url
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao baixar o Lazarus' }
+          if ((Get-FileHash $file -Algorithm SHA256).Hash -ne '${{ matrix.sha256 }}') { throw 'O instalador não confere com o SHA-256 oficial' }
+          $setup = Start-Process $file -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/DIR=C:\lazarus' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "O instalador terminou com o código $($setup.ExitCode)" }
+
+      - name: Compilar e testar
+        shell: bash
+        env:
+          LAZBUILD: /c/lazarus/lazbuild.exe
+        run: bash tests/run.sh
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: resultados-windows-${{ matrix.bits }}
+          path: test-results
+
+  linux:
+    name: Linux
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Instalar Lazarus e FPC
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes fpc gcc lcl lcl-gtk2 lcl-utils libgtk2.0-dev xvfb
+
+      - name: Compilar e testar
+        run: bash tests/run.sh --lazarusdir=/usr/lib/lazarus/default
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: resultados-linux
+          path: test-results

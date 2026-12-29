@@ -27,6 +27,7 @@ type
     FLastPos, FLastLength: Int64;
     procedure Progress(Sender: TObject; const ContentLength, CurrentPos: Int64);
     procedure CheckFails(const APath: string; AStrict: Boolean = True);
+    procedure CheckURLFails(const AURL: string);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -45,6 +46,9 @@ type
     procedure UnknownSizeFailsOnlyInStrictMode;
     procedure TargetInUseIsPreserved;
     procedure MissingFolderFails;
+    procedure SizeLimitIsEnforced;
+    procedure InvalidUrlFails;
+    procedure UnreachableServerFails;
   end;
 
   TTestManagerDownload = class(TDownloadTestCase)
@@ -231,10 +235,12 @@ procedure TTestDownloader.StalledServerTimesOut;
 var
   Start: QWord;
 begin
-  FDownloader.ReadTimeout := 500;
+  FDownloader.ReadTimeout := 1000;
   Start := GetTickCount64;
   CheckFails('stall');
-  AssertTrue('tempo limite', GetTickCount64 - Start < 5000);
+  CheckFails('hang');
+  AssertTrue('cedo demais', GetTickCount64 - Start >= 1900);
+  AssertTrue('tarde demais', GetTickCount64 - Start < 4000);
 end;
 
 procedure TTestDownloader.HttpErrorFails;
@@ -297,6 +303,51 @@ begin
       Exit;
   end;
   Fail('Deveria gerar EFCreateError');
+end;
+
+procedure TTestDownloader.SizeLimitIsEnforced;
+begin
+  FDownloader.MaxSize := Length(FileContent) - 1;
+  CheckFails('ok');       // tamanho informado
+  CheckFails('chunked');  // tamanho descoberto durante a transferência
+  CheckFails('nolength', False);
+  FDownloader.MaxSize := Length(FileContent);
+  FDownloader.GetToFile(FServer.URL('ok'), FTarget, True);
+  CheckTarget(FileContent);
+  FDownloader.MaxSize := 0;
+  FDownloader.GetToFile(FServer.URL('chunked'), FTarget, True);
+  CheckTarget(FileContent);
+end;
+
+procedure TTestDownloader.CheckURLFails(const AURL: string);
+var
+  Failed: Boolean;
+begin
+  WriteTarget('anterior');
+  Failed := False;
+  try
+    FDownloader.GetToFile(AURL, FTarget, True);
+  except
+    on E: Exception do
+      Failed := True;
+  end;
+  AssertTrue(AURL + ' deveria falhar', Failed);
+  CheckTarget('anterior');
+  CheckNoLeftovers(1);
+end;
+
+procedure TTestDownloader.InvalidUrlFails;
+begin
+  CheckURLFails('');
+  CheckURLFails('sem-esquema');
+  CheckURLFails('http://');
+  CheckURLFails('ftp://127.0.0.1/a');
+  CheckURLFails('file:///C:/Windows/win.ini');
+end;
+
+procedure TTestDownloader.UnreachableServerFails;
+begin
+  CheckURLFails('http://127.0.0.1:1/a');
 end;
 
 { TTestManagerDownload }

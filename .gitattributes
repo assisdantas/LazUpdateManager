@@ -1,0 +1,2 @@
+# O Bash não aceita scripts com fim de linha do Windows
+*.sh text eol=lf

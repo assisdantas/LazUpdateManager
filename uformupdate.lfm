@@ -1,13 +1,14 @@
 object frmUpdates: TfrmUpdates
   Left = 734
-  Height = 76
+  Height = 112
   Top = 249
   Width = 320
   BorderIcons = [biSystemMenu, biMinimize]
   BorderStyle = bsSingle
   Caption = 'Atualização'
-  ClientHeight = 76
+  ClientHeight = 112
   ClientWidth = 320
+  OnClose = FormClose
   Position = poScreenCenter
   LCLVersion = '4.0.0.4'
   object pbgProgress: TProgressBar
@@ -30,5 +31,15 @@ object frmUpdates: TfrmUpdates
     Top = 24
     Width = 130
     Caption = 'Verificando atualização...'
+  end
+  object btnCancel: TButton
+    Left = 232
+    Height = 25
+    Top = 78
+    Width = 80
+    Cancel = True
+    Caption = 'Cancelar'
+    OnClick = btnCancelClick
+    TabOrder = 1
   end
 end

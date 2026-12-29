@@ -8,8 +8,9 @@ unit LazAutoUpdate;
 interface
 
 uses
-  uformupdate, LazUpdateManager, LazUpdate.Version, 
-  LazUpdate.Download, LazarusPackageIntf;
+  uformupdate, LazUpdateManager, LazUpdate.Version, LazUpdate.Download, 
+  LazUpdate.WinHttp, LazUpdate.Crypto, LazUpdate.Manifest, LazUpdate.Job, 
+  LazUpdate.Curl, LazUpdate.Installer, LazarusPackageIntf;
 
 implementation
 

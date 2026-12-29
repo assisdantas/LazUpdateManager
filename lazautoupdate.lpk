@@ -4,11 +4,11 @@
     <PathDelim Value="\"/>
     <Name Value="LazAutoUpdate"/>
     <Type Value="RunAndDesignTime"/>
+    <Author Value="assisdantas"/>
     <CompilerOptions>
       <Version Value="11"/>
       <PathDelim Value="\"/>
       <SearchPaths>
-        <OtherUnitFiles Value="lib\i386-win32"/>
         <UnitOutputDirectory Value="lib\$(TargetCPU)-$(TargetOS)"/>
       </SearchPaths>
       <Other>
@@ -18,6 +18,8 @@
         </Verbosity>
       </Other>
     </CompilerOptions>
+    <Description Value="Verifica, baixa, confere e instala atualizações de aplicações Lazarus, com recuperação da versão anterior."/>
+    <License Value="GPL-3.0. Consulte o arquivo LICENSE."/>
     <Version Build="2"/>
     <Files>
       <Item>
@@ -36,6 +38,30 @@
       <Item>
         <Filename Value="lazupdate.download.pas"/>
         <UnitName Value="LazUpdate.Download"/>
+      </Item>
+      <Item>
+        <Filename Value="lazupdate.winhttp.pas"/>
+        <UnitName Value="LazUpdate.WinHttp"/>
+      </Item>
+      <Item>
+        <Filename Value="lazupdate.crypto.pas"/>
+        <UnitName Value="LazUpdate.Crypto"/>
+      </Item>
+      <Item>
+        <Filename Value="lazupdate.manifest.pas"/>
+        <UnitName Value="LazUpdate.Manifest"/>
+      </Item>
+      <Item>
+        <Filename Value="lazupdate.job.pas"/>
+        <UnitName Value="LazUpdate.Job"/>
+      </Item>
+      <Item>
+        <Filename Value="lazupdate.curl.pas"/>
+        <UnitName Value="LazUpdate.Curl"/>
+      </Item>
+      <Item>
+        <Filename Value="lazupdate.installer.pas"/>
+        <UnitName Value="LazUpdate.Installer"/>
       </Item>
     </Files>
     <RequiredPkgs>

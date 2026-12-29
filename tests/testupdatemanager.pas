@@ -8,7 +8,7 @@ interface
 
 uses
   Classes, SysUtils, fpcunit, testregistry, fphttpclient, fphttpserver,
-  LazUpdateManager;
+  LazUpdateManager, RawServer;
 
 type
   // Expõe Address, para escutar somente em 127.0.0.1
@@ -52,11 +52,8 @@ type
 
 implementation
 
-// Porta por processo, para que execuções simultâneas não disputem a mesma
-function ServerPort: Word;
-begin
-  Result := 20000 + GetProcessID mod 20000;
-end;
+var
+  ServerPort: Word;
 
 function BaseURL: string;
 begin
@@ -67,6 +64,7 @@ constructor TServerThread.Create;
 begin
   FServer := TLocalHttpServer.Create(nil);
   FServer.Address := '127.0.0.1';
+  ServerPort := FindFreePort;
   FServer.Port := ServerPort;
   FServer.OnRequest := @HandleRequest;
   inherited Create(False);
@@ -147,7 +145,6 @@ end;
 
 procedure TTestUpdateManager.CheckUpdate(const APath: string; AExpected: Boolean);
 begin
-  // Fora do Windows não há versão no executável e vale este valor
   FManager.CurrentVersion := '1.0.0.0';
   FManager.VersionFileURL := BaseURL + APath;
   AssertEquals(APath, AExpected, FManager.CheckForUpdates);
@@ -155,9 +152,6 @@ end;
 
 procedure TTestUpdateManager.ReadsOwnVersion;
 begin
-  {$IFNDEF WINDOWS}
-  Ignore('Leitura de versão disponível apenas no Windows');
-  {$ENDIF}
   AssertEquals('1.0.0.0', FManager.GetExeVersion);
   AssertEquals('1.0.0.0', FManager.GetCurrentVersion);
 end;

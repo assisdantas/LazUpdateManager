@@ -1,87 +1,153 @@
-# 🔄 TUpdateManager – Componente de Atualização Automática para Aplicações Lazarus
+# LazUpdateManager
 
-`TUpdateManager` é um componente não-visual para Lazarus/Free Pascal que facilita a verificação, o download e a aplicação de atualizações automáticas em aplicações desktop. Ideal para softwares que precisam manter versões atualizadas com mínimo esforço por parte do usuário final.
+Componente para Lazarus/Free Pascal que verifica, baixa, confere e instala atualizações de aplicações desktop. Funciona com qualquer servidor que entregue arquivos por HTTPS; não depende de um serviço específico.
 
----
+## Funcionalidades
 
-## ✅ Funcionalidades
+- Verificação de versão por [manifesto JSON](docs/MANIFEST.md) ou por arquivo de texto
+- Download com progresso, cancelamento, tempo limite e tamanho máximo
+- Conferência do pacote por SHA-256 e, opcionalmente, por assinatura digital
+- [Troca dos arquivos da aplicação](docs/INSTALL.md) com backup e restauração automática em caso de falha
+- Operações [em segundo plano](docs/ASYNC.md) ou síncronas
+- Formulário de progresso pronto, ou a sua própria interface por eventos
 
-- 🔍 Verificação automática de versão via arquivo hospedado (SourceForge)
-- 🌐 Download de atualizações com barra de progresso integrada
-- 🧾 Download de changelog (arquivo .txt com descrição das mudanças)
-- 💬 Mensagens personalizáveis para erros, progresso e confirmação
-- 📦 Execução automática do instalador ou atualizador após download
+O componente nunca instala nem executa um arquivo baixado sem que a aplicação peça.
 
----
+## Requisitos
 
-## ⚙️ Como Funciona
+Testado em:
 
-O componente compara a versão atual (`CurrentVersion`) com o conteúdo do arquivo hospedado (`VersionFileURL`). Se houver nova versão:
+| Sistema | Lazarus | FPC |
+|---|---|---|
+| Windows 11, aplicação de 32 bits | 4.8 | 3.2.2 |
+| Windows 11, aplicação de 64 bits | 5.0RC1 | 3.2.2 |
+| Ubuntu 26.04 x86_64, GTK2 | LCL 4.4 | 3.2.2 |
 
-1. Exibe uma confirmação (se habilitado)
-2. Mostra o progresso do download (se um formulário for atribuído)
-3. Salva o arquivo de atualização localmente
-4. Executa o arquivo baixado e finaliza o processo atual (opcional)
+Outras versões e sistemas podem funcionar, mas não foram testados. O macOS nunca foi testado.
 
----
+- **Windows:** nenhuma DLL adicional.
+- **Linux:** `libcurl` para os downloads e OpenSSL para a assinatura opcional. O programa precisa da unit `cthreads`; ver [detalhes](docs/ASYNC.md#linux).
 
-## 📋 Principais Propriedades
+## Instalação no Lazarus
 
-| Propriedade visual              | Descrição |
-|---------------------------|-----------|
-| `VersionFileURL`          | URL do arquivo de versão hospedado |
-| `ChangeLogURL`            | URL do changelog (arquivo de texto) |
-| `DownloadURL`             | URL do instalador/atualizador |
-| `DownloadFileName`        | Nome do arquivo que será salvo localmente |
-| `ChangeLogFileName`       | Nome local do changelog |
+1. Baixe ou clone este repositório.
+2. No Lazarus, abra **Pacote > Abrir arquivo de pacote (.lpk)** e escolha `lazautoupdate.lpk`.
+3. Clique em **Usar > Instalar** e confirme a recompilação da IDE.
+4. O componente `TLazUpdateManager` aparece na aba **LazUpdateManager** da paleta.
 
-| Funções e propriedades              | Descrição |
-| `CurrentVersion` ou `GetExeVersion`        | Versão atual da aplicação |
-| `LatestVersion` ou `GetLatestVersion`          | Versão mais recente da aplicação |
-| `CheckForUpdates`  | Verifica se há uma versão mais recente disponível |
-| `DownloadNewVersion`  | Inicia o download da versão mais recente | 
-| `GetChangeLogFile`  | Baixa o arquivo ChangeLog e exibe |
+## Primeiros passos
 
----
+**1. Publique dois arquivos no seu servidor:** o pacote da nova versão e o manifesto `update.json`.
 
-## 🧪 Exemplo de Uso
+```json
+{
+  "version": "2.5.0",
+  "download_url": "https://exemplo.com/minha-aplicacao-2.5.0.zip",
+  "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+}
+```
 
-### Verificar e atualizar
+**2. Coloque o componente no formulário** e configure:
+
 ```pascal
-var
-  lver, cver: String;
+UpdateManager.ManifestURL := 'https://exemplo.com/update.json';
+UpdateManager.DownloadFileName := GetTempDir + 'minha-aplicacao.zip';
+```
+
+A versão instalada é lida das informações de versão do executável. Ative-as em **Projeto > Opções do Projeto > Informação de versão**, ou atribua `CurrentVersion`.
+
+**3. Verifique e baixe.** Em segundo plano, com o resultado nos eventos:
+
+```pascal
+procedure TForm1.FormShow(Sender: TObject);
 begin
-  if UpdateManager1.CheckForUpdates then
-  begin
-    cver := UpdateManager1.CurrentVersion;
-    lver := UpdateManager1.LatestVersion;
-    if MessageDlg('Atualização disponível',
-      'Uma nova atualização de software está disponível.' + #13 +
-      'Versão atual: '+cver+#13+
-      'Nova versão: '+lver+#13+
-      'Deseja baixar a nova atualização?',
-      mtConfirmation, [mbYes, mbNo], 0, mbYes) = mrYes
-    then
-      UpdateManager1.DownloadNewVersion;
-  end else
-    MessageDlg('Atualização', 'Nenhuma atualização disponível.', mtInformation, [mbOk], 0, mbOk);
+  UpdateManager.CheckForUpdatesAsync;
+end;
+
+procedure TForm1.UpdateManagerUpdateAvailable(Sender: TObject);
+begin
+  if MessageDlg('Baixar a versão ' + UpdateManager.LatestVersion + '?',
+    mtConfirmation, [mbYes, mbNo], 0) = mrYes then
+    UpdateManager.DownloadNewVersionAsync;
+end;
+
+procedure TForm1.UpdateManagerDownloadFinished(Sender: TObject;
+  const FilePath: string);
+begin
+  // O pacote já foi conferido por SHA-256
+end;
 ```
 
-### Obter changelog
+Ou de forma síncrona:
 
 ```pascal
-  if UpdateManager1.GetChangeLogFile then
-    Memo1.Lines.LoadFromFile(UpdateManager1.ChangeLogFileName);
+if UpdateManager.CheckForUpdates then
+  UpdateManager.DownloadNewVersion
+else if UpdateManager.LastError <> '' then
+  ShowMessage('Falha ao verificar: ' + UpdateManager.LastError);
 ```
 
-## 🖥 Requisitos
+**4. Instale.** Siga [docs/INSTALL.md](docs/INSTALL.md). A aplicação precisa chamar `CheckLastUpdate` e `ConfirmUpdate` ao iniciar; sem isso, a atualização é desfeita.
 
-- Bibliotecas: `fphttpclient`, `ssl_openssl`
-- Compatível com Windows e Linux (modo gráfico)
+### Tratar erros
 
-## 🤝 Contribuições
-- Pull requests são bem-vindos! Relate bugs ou sugestões abrindo uma issue.
+As falhas chegam aos eventos `OnVerifyVersionError`, `OnDownloadError` e `OnApplyError`, com a mensagem pronta para exibição. Um único método pode atender aos três:
 
-## ✉️ Contato
-- Para dúvidas ou sugestões, entre em contato por [email ou redes sociais].
+```pascal
+procedure TForm1.UpdateManagerError(Sender: TObject; const ErrorMessage: string);
+begin
+  StatusBar1.SimpleText := ErrorMessage;
+end;
+```
 
+Se o SHA-256 não conferir, `OnDownloadError` é chamado e o arquivo recebido é descartado.
+
+### Mostrar as novidades
+
+Informe `changelog_url` no manifesto, ou atribua `ChangeLogURL`:
+
+```pascal
+UpdateManager.ChangeLogFileName := GetTempDir + 'novidades.txt';
+if UpdateManager.GetChangeLogFile then
+  Memo1.Lines.LoadFromFile(UpdateManager.ChangeLogFileName);
+```
+
+## Demonstração
+
+A pasta `demo` tem uma aplicação completa e um servidor local, para experimentar sem internet:
+
+1. Compile `demo/demo.lpi` e depois `demo/demoserver.lpi`.
+2. Execute o `demoserver` e deixe-o aberto.
+3. Execute a `demo` e clique em **Verificar**, **Baixar** e **Instalar e reiniciar**.
+
+Para abrir o formulário da demonstração na IDE, instale o pacote antes.
+
+## Limitações
+
+- A instalação aceita só pacotes ZIP, em pastas nas quais a aplicação possa gravar. Não há pedido de elevação.
+- Versões precisam ser numéricas, com até quatro segmentos. Sufixos como `-beta` são recusados.
+- Um download interrompido recomeça do zero.
+- Sem `ManifestURL`, no modo antigo, o arquivo baixado **não é conferido**.
+- As mensagens estão em português. As dos componentes visuais podem ser trocadas; as demais são `resourcestring` e aceitam tradução.
+
+## Documentação
+
+| Documento | Conteúdo |
+|---|---|
+| [API.md](docs/API.md) | Propriedades, métodos e eventos |
+| [MANIFEST.md](docs/MANIFEST.md) | Formato do manifesto e assinatura |
+| [ASYNC.md](docs/ASYNC.md) | Operações em segundo plano e Linux |
+| [INSTALL.md](docs/INSTALL.md) | Instalação da atualização e recuperação |
+| [SECURITY.md](docs/SECURITY.md) | Proteções e responsabilidades |
+| [MIGRATION.md](docs/MIGRATION.md) | Mudanças para quem já usava o componente |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Organização do código e decisões |
+| [TESTING.md](docs/TESTING.md) | Como testar e o que foi testado |
+| [CHANGELOG.md](CHANGELOG.md) | Histórico de versões |
+
+## Contribuições
+
+Relate problemas e sugestões nas [issues](https://github.com/assisdantas/LazUpdateManager/issues). Pull requests são bem-vindos; execute `bash tests/run.sh` antes de enviar.
+
+## Licença
+
+[GPLv3](LICENSE). Avalie os efeitos dela antes de usar o componente em uma aplicação de código fechado.

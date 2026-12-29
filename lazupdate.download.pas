@@ -3,7 +3,9 @@ unit LazUpdate.Download;
 {$mode objfpc}{$H+}
 
 { Download por HTTP/HTTPS com detecção de transferência incompleta.
-  Não depende da LCL. }
+  Não depende da LCL.
+
+  Usa o WinHTTP no Windows e a libcurl nas demais plataformas. }
 
 interface
 
@@ -12,9 +14,12 @@ uses
 
 const
   DefaultReadTimeout = 30000;
+  BytesPerMB = Int64(1024) * 1024;
+  DefaultMaxSizeMB = 2048;
 
 type
   EUpdateDownload = class(Exception);
+  EUpdateCancelled = class(EUpdateDownload);
 
   { ContentLength é zero quando o servidor não informa o tamanho. }
   TDownloadProgressEvent = procedure(Sender: TObject;
@@ -25,9 +30,21 @@ type
   TUpdateDownloader = class
   private
     FReadTimeout: Integer;
+    FMaxSize: Int64;
     FOnProgress: TDownloadProgressEvent;
+    FOnWait: TThreadMethod;
+    FCancelled: LongInt;
+    function GetCancelled: Boolean;
+    procedure Fetch(const AURL: string; ABody: TStream);
   public
     constructor Create;
+
+    { Interrompe a operação em andamento, que gera EUpdateCancelled. Pode ser
+      chamado de outra thread. O objeto não deve ser usado depois disso. }
+    procedure Cancel;
+    property Cancelled: Boolean read GetCancelled;
+    { Chama OnWait e gera EUpdateCancelled depois de Cancel. }
+    procedure CheckCancelled;
 
     { Grava o conteúdo em ATarget. Gera exceção se a transferência falhar ou
       ficar incompleta. AStrict também recusa conteúdo vazio e respostas que
@@ -35,154 +52,87 @@ type
     procedure Get(const AURL: string; ATarget: TStream; AStrict: Boolean);
 
     { Baixa para um arquivo temporário e só substitui AFileName no final. Em
-      caso de falha, um AFileName já existente é preservado. }
-    procedure GetToFile(const AURL, AFileName: string; AStrict: Boolean);
+      caso de falha, um AFileName já existente é preservado. Com ASHA256, em
+      hexadecimal, a substituição só ocorre se o conteúdo gravado conferir. }
+    procedure GetToFile(const AURL, AFileName: string; AStrict: Boolean;
+      const ASHA256: string = '');
 
     { Tempo máximo, em milissegundos, sem receber dados. Zero: sem limite. }
     property ReadTimeout: Integer read FReadTimeout write FReadTimeout;
+    { Tamanho máximo aceito, em bytes. Zero: sem limite. }
+    property MaxSize: Int64 read FMaxSize write FMaxSize;
     property OnProgress: TDownloadProgressEvent read FOnProgress write FOnProgress;
+    { Chamado durante as esperas, na mesma thread da operação. }
+    property OnWait: TThreadMethod read FOnWait write FOnWait;
   end;
 
 implementation
 
 uses
-  {$IFDEF WINDOWS}Windows,{$ENDIF} fphttpclient, opensslsockets;
+  {$IFDEF WINDOWS}Windows,{$ENDIF}
+  LazUpdate.Crypto, {$IFDEF WINDOWS}LazUpdate.WinHttp{$ELSE}LazUpdate.Curl{$ENDIF};
 
 const
   PartialSuffix = '.part';
+  StatusOK = 200;
 
 resourcestring
-  SIncomplete = 'Download incompleto: a conexão foi encerrada antes do fim.';
   SIncompleteSize = 'Download incompleto: recebidos %d de %d bytes.';
   SUnknownSize = 'O servidor não informou o tamanho do arquivo.';
   SEmpty = 'O servidor enviou um arquivo vazio.';
-  SBadChunk = 'Resposta inválida do servidor (bloco malformado).';
+  SCancelled = 'Operação cancelada.';
+  SBadHash = 'O arquivo recebido não confere com o SHA-256 do manifesto.';
+  STooLarge = 'O arquivo excede o tamanho máximo permitido (%d bytes).';
   SBadStatus = 'Resposta inesperada do servidor (código %d).';
 
 type
-  TDownloadClient = class;
+  THttpRequest = {$IFDEF WINDOWS}TWinHttpRequest{$ELSE}TCurlRequest{$ENDIF};
 
-  TChunkState = (csSize, csExtension, csData, csDataEnd, csDone);
-
-  { Recebe o corpo da resposta, desfaz a codificação "chunked" e repassa o
-    conteúdo. O TFPHTTPClient não avisa quando a conexão cai no meio. }
+  { Recebe o corpo da resposta, aplica o limite de tamanho e confere o total. }
   TBodyStream = class(TStream)
   private
     FTarget: TStream;
-    FClient: TDownloadClient;
     FOwner: TUpdateDownloader;
     FExpected: Int64;
     FReceived: Int64;
-    FChunked: Boolean;
-    FState: TChunkState;
-    FChunkLeft: Int64;
-    FSizeDigits: Integer;
-    procedure Deliver(const ABuffer; ACount: LongInt);
-    procedure Decode(ABuffer: PByte; ACount: LongInt);
+    FEndConfirmed: Boolean;
   public
-    procedure Start(AExpected: Int64; AChunked: Boolean);
+    { AExpected é -1 quando o servidor não informa o tamanho. }
+    procedure Start(AExpected: Int64);
+    procedure ConfirmEnd;
     procedure CheckComplete(AStrict: Boolean);
     function Write(const Buffer; Count: LongInt): LongInt; override;
   end;
 
-  TDownloadClient = class(TFPHTTPClient)
+  { Leitura cancelável, para o cálculo do hash de arquivos grandes. }
+  TCheckedReader = class(TStream)
   private
-    FBody: TBodyStream;
-  protected
-    function ReadResponseHeaders: Integer; override;
+    FSource: TStream;
+    FOwner: TUpdateDownloader;
+  public
+    function Read(var Buffer; Count: LongInt): LongInt; override;
   end;
+
+{ TCheckedReader }
+
+function TCheckedReader.Read(var Buffer; Count: LongInt): LongInt;
+begin
+  FOwner.CheckCancelled;
+  Result := FSource.Read(Buffer, Count);
+end;
 
 { TBodyStream }
 
-procedure TBodyStream.Start(AExpected: Int64; AChunked: Boolean);
+procedure TBodyStream.Start(AExpected: Int64);
 begin
   FExpected := AExpected;
-  FChunked := AChunked;
-  FReceived := 0;
-  FState := csSize;
-  FChunkLeft := 0;
-  FSizeDigits := 0;
+  if (FOwner.MaxSize > 0) and (FExpected > FOwner.MaxSize) then
+    raise EUpdateDownload.CreateFmt(STooLarge, [FOwner.MaxSize]);
 end;
 
-procedure TBodyStream.Deliver(const ABuffer; ACount: LongInt);
+procedure TBodyStream.ConfirmEnd;
 begin
-  FTarget.WriteBuffer(ABuffer, ACount); // gera exceção se o disco encher
-  Inc(FReceived, ACount);
-  if Assigned(FOwner.OnProgress) then
-    if FExpected > 0 then
-      FOwner.OnProgress(FOwner, FExpected, FReceived)
-    else
-      FOwner.OnProgress(FOwner, 0, FReceived);
-end;
-
-procedure TBodyStream.Decode(ABuffer: PByte; ACount: LongInt);
-const
-  MaxSizeDigits = 15; // cabe em Int64
-var
-  Part: LongInt;
-  Digit: Integer;
-begin
-  while (ACount > 0) and (FState <> csDone) do
-  begin
-    if FState = csData then
-    begin
-      Part := ACount;
-      if Part > FChunkLeft then
-        Part := FChunkLeft;
-      Deliver(ABuffer^, Part);
-      Inc(ABuffer, Part);
-      Dec(ACount, Part);
-      Dec(FChunkLeft, Part);
-      if FChunkLeft = 0 then
-        FState := csDataEnd;
-      Continue;
-    end;
-
-    case FState of
-      csSize, csExtension:
-        if ABuffer^ = 10 then
-        begin
-          if FSizeDigits = 0 then
-            raise EUpdateDownload.Create(SBadChunk);
-          if FChunkLeft = 0 then
-            FState := csDone
-          else
-            FState := csData;
-          FSizeDigits := 0;
-        end
-        else if FState = csSize then
-        begin
-          case Chr(ABuffer^) of
-            '0'..'9': Digit := ABuffer^ - Ord('0');
-            'a'..'f': Digit := ABuffer^ - Ord('a') + 10;
-            'A'..'F': Digit := ABuffer^ - Ord('A') + 10;
-            ';', ' ', #9, #13: Digit := -1;
-          else
-            raise EUpdateDownload.Create(SBadChunk);
-          end;
-          if Digit < 0 then
-            FState := csExtension
-          else
-          begin
-            Inc(FSizeDigits);
-            if FSizeDigits > MaxSizeDigits then
-              raise EUpdateDownload.Create(SBadChunk);
-            FChunkLeft := FChunkLeft * 16 + Digit;
-          end;
-        end;
-      csDataEnd:
-        if ABuffer^ = 10 then
-          FState := csSize
-        else if ABuffer^ <> 13 then
-          raise EUpdateDownload.Create(SBadChunk);
-    end;
-    Inc(ABuffer);
-    Dec(ACount);
-  end;
-
-  // O bloco final chegou: não é preciso esperar o servidor fechar a conexão
-  if FState = csDone then
-    FClient.Terminate;
+  FEndConfirmed := True;
 end;
 
 function TBodyStream.Write(const Buffer; Count: LongInt): LongInt;
@@ -190,54 +140,30 @@ begin
   Result := Count;
   if Count <= 0 then
     Exit;
-  if FChunked then
-    Decode(@Buffer, Count)
-  else
-    Deliver(Buffer, Count);
+  FOwner.CheckCancelled;
+  if (FOwner.MaxSize > 0) and (FReceived + Count > FOwner.MaxSize) then
+    raise EUpdateDownload.CreateFmt(STooLarge, [FOwner.MaxSize]);
+  FTarget.WriteBuffer(Buffer, Count); // gera exceção se o disco encher
+  Inc(FReceived, Count);
+  if Assigned(FOwner.OnProgress) then
+    if FExpected > 0 then
+      FOwner.OnProgress(FOwner, FExpected, FReceived)
+    else
+      FOwner.OnProgress(FOwner, 0, FReceived);
 end;
 
 procedure TBodyStream.CheckComplete(AStrict: Boolean);
 begin
-  if FChunked then
-  begin
-    if FState <> csDone then
-      raise EUpdateDownload.Create(SIncomplete);
-  end
-  else if FExpected >= 0 then
+  if FExpected >= 0 then
   begin
     if FReceived <> FExpected then
       raise EUpdateDownload.CreateFmt(SIncompleteSize, [FReceived, FExpected]);
   end
-  else if AStrict then
+  else if AStrict and not FEndConfirmed then
     raise EUpdateDownload.Create(SUnknownSize);
 
   if AStrict and (FReceived = 0) then
     raise EUpdateDownload.Create(SEmpty);
-end;
-
-{ TDownloadClient }
-
-function TDownloadClient.ReadResponseHeaders: Integer;
-const
-  TransferEncoding = 'Transfer-Encoding';
-  ContentLength = 'Content-Length';
-var
-  Chunked: Boolean;
-  I: Integer;
-begin
-  Result := inherited ReadResponseHeaders;
-  Chunked := Pos('chunked', LowerCase(GetHeader(ResponseHeaders, TransferEncoding))) > 0;
-  if Chunked then
-  begin
-    // Sem estes cabeçalhos, o cliente entrega o corpo sem decodificar
-    I := IndexOfHeader(ResponseHeaders, TransferEncoding);
-    if I >= 0 then
-      ResponseHeaders.Delete(I);
-    I := IndexOfHeader(ResponseHeaders, ContentLength);
-    if I >= 0 then
-      ResponseHeaders.Delete(I);
-  end;
-  FBody.Start(StrToInt64Def(Trim(GetHeader(ResponseHeaders, ContentLength)), -1), Chunked);
 end;
 
 { Substitui ATarget por ASource em uma única operação. }
@@ -263,47 +189,99 @@ constructor TUpdateDownloader.Create;
 begin
   inherited Create;
   FReadTimeout := DefaultReadTimeout;
+  FMaxSize := DefaultMaxSizeMB * BytesPerMB;
+end;
+
+procedure TUpdateDownloader.Cancel;
+begin
+  InterlockedExchange(FCancelled, 1);
+end;
+
+function TUpdateDownloader.GetCancelled: Boolean;
+begin
+  Result := FCancelled <> 0;
+end;
+
+procedure TUpdateDownloader.CheckCancelled;
+begin
+  if Assigned(FOnWait) then
+    FOnWait();
+  if Cancelled then
+    raise EUpdateCancelled.Create(SCancelled);
 end;
 
 procedure TUpdateDownloader.Get(const AURL: string; ATarget: TStream; AStrict: Boolean);
-const
-  StatusOK = 200;
 var
-  Client: TDownloadClient;
   Body: TBodyStream;
 begin
-  Body := nil;
-  Client := TDownloadClient.Create(nil);
+  Body := TBodyStream.Create;
   try
-    Body := TBodyStream.Create;
     Body.FTarget := ATarget;
-    Body.FClient := Client;
     Body.FOwner := Self;
-    Body.Start(-1, False);
-    Client.FBody := Body;
-    Client.AllowRedirect := True;
-    Client.IOTimeout := FReadTimeout;
-    Client.Get(AURL, Body);
-    // O cliente não gera exceção se o servidor fechar sem responder
-    if Client.ResponseStatusCode <> StatusOK then
-      raise EUpdateDownload.CreateFmt(SBadStatus, [Client.ResponseStatusCode]);
+    CheckCancelled;
+    Fetch(AURL, Body);
     Body.CheckComplete(AStrict);
   finally
-    Client.Free;
     Body.Free;
   end;
 end;
 
-procedure TUpdateDownloader.GetToFile(const AURL, AFileName: string; AStrict: Boolean);
+procedure TUpdateDownloader.Fetch(const AURL: string; ABody: TStream);
+const
+  BufferSize = 65536;
+var
+  Body: TBodyStream;
+  Request: THttpRequest;
+  Buffer: array of Byte;
+  Count: LongInt;
+begin
+  Body := ABody as TBodyStream;
+  Buffer := nil;
+  SetLength(Buffer, BufferSize);
+  Request := THttpRequest.Create(AURL, FReadTimeout, @CheckCancelled);
+  try
+    if Request.StatusCode <> StatusOK then
+      raise EUpdateDownload.CreateFmt(SBadStatus, [Request.StatusCode]);
+    Body.Start(Request.ContentLength);
+    repeat
+      Count := Request.Read(Buffer[0], BufferSize);
+      Body.Write(Buffer[0], Count);
+    until Count = 0;
+    // O transporte só chega ao fim sem erro se o bloco final foi recebido
+    if Request.Chunked then
+      Body.ConfirmEnd;
+  finally
+    Request.Free;
+  end;
+end;
+procedure TUpdateDownloader.GetToFile(const AURL, AFileName: string; AStrict: Boolean;
+  const ASHA256: string);
 var
   PartialName: string;
   Partial: TFileStream;
+  Reader: TCheckedReader;
+  Digest: TSHA256Digest;
 begin
   PartialName := AFileName + PartialSuffix;
   Partial := TFileStream.Create(PartialName, fmCreate);
   try
     try
       Get(AURL, Partial, AStrict);
+      if ASHA256 <> '' then
+      begin
+        // Relê o arquivo, para conferir o que foi de fato gravado
+        Partial.Position := 0;
+        Reader := TCheckedReader.Create;
+        try
+          Reader.FSource := Partial;
+          Reader.FOwner := Self;
+          Digest := SHA256Stream(Reader);
+        finally
+          Reader.Free;
+        end;
+        if DigestToHex(Digest) <> LowerCase(ASHA256) then
+          raise EUpdateDownload.Create(SBadHash);
+      end;
     finally
       Partial.Free;
     end;

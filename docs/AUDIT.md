@@ -34,16 +34,46 @@ O restante do documento descreve o commit auditado, e os números de linha se re
 | A3 | Corrigido: conteúdo inválido não gera exceção nem é tratado como atualização |
 | A4 | Corrigido: `LastError` e o evento `OnVerifyVersionError` distinguem falha de "sem atualização" |
 | C2 | Corrigido: transferência incompleta gera erro, inclusive em respostas `chunked` |
+| C3 | Corrigido: WinHTTP no Windows e libcurl nas demais plataformas, com os certificados do sistema |
+| C4 | Corrigido com `ManifestURL`: SHA-256 obrigatório e assinatura opcional; ver [MANIFEST.md](MANIFEST.md). O modo antigo continua sem verificação |
 | A5 | Corrigido: `ReadTimeout`, com padrão de 30 segundos sem receber dados |
 | A6 | Corrigido: o arquivo já está fechado quando `OnDownloadFinished` dispara |
 | A7 | Corrigido: o download usa um arquivo `.part` e só substitui o destino no final |
 | M1 | Corrigido: falha ao criar o arquivo chega a `OnDownloadError` com a mensagem real |
 | M2 | Corrigido: o cliente HTTP é sempre liberado |
 | M3 | Corrigido: a versão é lida em memória, sem o arquivo `version` |
-| M5 | Parcial: uma segunda chamada durante o download é ignorada; a operação continua síncrona |
-| E3 | Parcial: testes em `tests/`; falta a integração contínua |
+| M4 | Corrigido: redirecionamento de HTTPS para HTTP é recusado |
+| M5 | Corrigido: `CheckForUpdatesAsync` e `DownloadNewVersionAsync` executam em segundo plano; ver [ASYNC.md](ASYNC.md). O download síncrono continua disponível, só aceita uma operação por vez e tolera a destruição do componente |
+| M6 | Corrigido: `MaxDownloadSizeMB`, com padrão de 2048 MB, e `Cancel` |
+| M7 | Corrigido: a lógica está em `lazupdate.job.pas`, sem interface; `Silent` e `ShowProgressForm` controlam mensagens e formulário |
+| A8 | Corrigido: o pacote e a ferramenta compilam no Linux, e os testes passam; ver [ASYNC.md](ASYNC.md#linux) |
+| B1 | Corrigido: código morto removido |
+| B2 | Corrigido: `LatestVersion` e `FileLength` são somente leitura, e o `CurrentVersion` atribuído é respeitado |
+| B3 | Corrigido: tamanhos com uma casa decimal |
+| B4 | Corrigido: a barra usa escala proporcional |
+| B5 | Corrigido: caminho fixo removido do pacote |
+| E1 | Concluído: eventos de início, progresso, cancelamento e resultado da verificação |
+| E2 | Concluído: manifesto JSON |
+| M8 | Corrigido: a pasta `demo` substitui o projeto que não compilava |
+| M9 | Corrigido: README reescrito |
+| B6 | Corrigido: autor, descrição e licença no pacote |
+| E3 | Testes concluídos; ver [TESTING.md](TESTING.md). A integração contínua está configurada, mas ainda não foi executada no GitHub |
+| E4 | Concluído: [CHANGELOG.md](../CHANGELOG.md) e ícone na paleta |
+| Etapa 5 | Concluída: `ApplyUpdate` troca os arquivos com backup, e a versão anterior volta em caso de falha; ver [INSTALL.md](INSTALL.md) |
 
-Os 39 testes passaram em Windows de 32 e 64 bits (FPC 3.2.2), sem vazamento de memória. Corte e travamento da conexão também foram verificados manualmente em HTTPS, em 64 bits. Disco cheio não foi testado.
+Dos 121 testes, 119 passaram em Windows de 32 e 64 bits (FPC 3.2.2) e 116 em Ubuntu 26.04 x86_64 (FPC 3.2.2, LCL 4.4, GTK2), sem falhas nem vazamento de memória. Os demais foram ignorados, por tratarem de recursos exclusivos da outra plataforma. O teste `installflow`, que atualiza uma aplicação real em execução e a encerra à força em cada etapa da troca, passou nos 10 cenários das três configurações. Disco cheio, proxy, macOS e outras distribuições não foram testados.
+
+A validação de certificados foi verificada manualmente, em Windows de 32 e 64 bits e no Linux:
+
+| Servidor | Resultado |
+|---|---|
+| Certificado válido (GitHub, `sha256.badssl.com`) | Aceito |
+| Autoassinado, inclusive em servidor local | Recusado |
+| Expirado | Recusado |
+| Emitido para outro host | Recusado |
+| Raiz desconhecida | Recusado |
+| Somente TLS 1.0 | Recusado |
+| Redirecionamento de HTTPS para HTTP | Recusado |
 
 **Mudanças de comportamento:**
 
@@ -52,6 +82,15 @@ Os 39 testes passaram em Windows de 32 e 64 bits (FPC 3.2.2), sem vazamento de m
 - `OnDownloadFinished` e `OnDownloadError` disparam depois que o formulário de progresso fecha. Uma exceção no código do evento chega à aplicação, em vez de ser tratada como erro de download.
 - Falhas ao criar o arquivo de destino não geram mais exceção: chegam a `OnDownloadError` ou, no changelog, a `LastError` com resultado `False`.
 - O arquivo `version` não é mais criado no diretório corrente.
+- No Windows, o componente dispensa as DLLs do OpenSSL e usa os certificados e o proxy do sistema.
+- No Linux, os downloads exigem a `libcurl`, e a assinatura exige a OpenSSL. O proxy vem das variáveis de ambiente.
+- Servidores com certificado inválido ou sem TLS 1.2 ou superior, antes aceitos, são recusados.
+- Endereços `http://` continuam aceitos, por compatibilidade, mas **não têm proteção contra adulteração**.
+- `LatestVersion` e `FileLength` não podem mais ser alterados pela aplicação.
+- Um `CurrentVersion` atribuído pela aplicação deixa de ser substituído pela versão do executável.
+- `FileLength` passou de `2 MB` para `1,5 MB`, por exemplo.
+- `OnDownloadError` e `OnVerifyVersionError` também disparam quando falta configuração.
+- Fechar o formulário de progresso cancela o download. Antes, ele continuava sem indicação.
 
 ### Como as evidências foram obtidas
 
@@ -308,5 +347,5 @@ O mecanismo legado, baseado em arquivo de texto, e a API pública atual devem se
 ### Decisões pendentes do mantenedor
 
 1. **Licença:** manter a GPLv3 ou mudar para uma licença compatível com aplicações fechadas.
-2. **Camada TLS:** OpenSSL distribuído com a aplicação ou, no Windows, a API nativa, que dispensa DLLs externas e usa os certificados do sistema.
-3. **Autenticidade:** adotar assinatura digital do manifesto já na etapa 3 ou apenas SHA-256 sobre HTTPS validado.
+2. **Camada TLS:** decidido em 29/12/2026: API nativa no Windows. Nas demais plataformas, libcurl.
+3. **Autenticidade:** decidido em 29/12/2026: SHA-256 obrigatório no manifesto e assinatura opcional, com a chave de cada desenvolvedor.

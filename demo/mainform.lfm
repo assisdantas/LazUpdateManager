@@ -1,0 +1,105 @@
+object frmMain: TfrmMain
+  Left = 400
+  Height = 320
+  Top = 250
+  Width = 480
+  Caption = 'Demonstração do LazUpdateManager'
+  ClientHeight = 320
+  ClientWidth = 480
+  Constraints.MinHeight = 240
+  Constraints.MinWidth = 440
+  OnCreate = FormCreate
+  Position = poScreenCenter
+  LCLVersion = '4.0.0.4'
+  object lblVersion: TLabel
+    Left = 12
+    Height = 15
+    Top = 12
+    Width = 90
+    Caption = 'Versão instalada:'
+  end
+  object lblStatus: TLabel
+    Left = 12
+    Height = 34
+    Top = 34
+    Width = 456
+    Anchors = [akTop, akLeft, akRight]
+    AutoSize = False
+    WordWrap = True
+  end
+  object pbrDownload: TProgressBar
+    Left = 12
+    Height = 20
+    Top = 74
+    Width = 456
+    Anchors = [akTop, akLeft, akRight]
+    Max = 1000
+    TabOrder = 0
+  end
+  object btnCheck: TButton
+    Left = 12
+    Height = 28
+    Top = 104
+    Width = 96
+    Caption = 'Verificar'
+    OnClick = btnCheckClick
+    TabOrder = 1
+  end
+  object btnDownload: TButton
+    Left = 114
+    Height = 28
+    Top = 104
+    Width = 96
+    Caption = 'Baixar'
+    OnClick = btnDownloadClick
+    TabOrder = 2
+  end
+  object btnInstall: TButton
+    Left = 216
+    Height = 28
+    Top = 104
+    Width = 130
+    Caption = 'Instalar e reiniciar'
+    OnClick = btnInstallClick
+    TabOrder = 3
+  end
+  object btnCancel: TButton
+    Left = 352
+    Height = 28
+    Top = 104
+    Width = 96
+    Caption = 'Cancelar'
+    OnClick = btnCancelClick
+    TabOrder = 4
+  end
+  object memChangeLog: TMemo
+    Left = 12
+    Height = 164
+    Top = 144
+    Width = 456
+    Anchors = [akTop, akLeft, akRight, akBottom]
+    ReadOnly = True
+    ScrollBars = ssAutoBoth
+    TabOrder = 5
+  end
+  object UpdateManager: TLazUpdateManager
+    ManifestURL = 'http://127.0.0.1:8765/update.json'
+    ApplicationName = 'lazupdate-demo'
+    ShowMessageEndDownload = False
+    ShowMessageErrorDownload = False
+    ShowMessageVerifyVersionError = False
+    ShowMessageGetChangeLogError = False
+    OnDownloadFinished = UpdateManagerDownloadFinished
+    OnDownloadError = UpdateManagerError
+    OnVerifyVersionError = UpdateManagerError
+    Silent = True
+    OnUpdateAvailable = UpdateManagerUpdateAvailable
+    OnUpdateNotAvailable = UpdateManagerUpdateNotAvailable
+    OnProgress = UpdateManagerProgress
+    OnCancelled = UpdateManagerCancelled
+    OnUpdateApplied = UpdateManagerUpdateApplied
+    OnApplyError = UpdateManagerError
+    Left = 432
+    Top = 4
+  end
+end

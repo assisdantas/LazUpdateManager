@@ -17,6 +17,7 @@ type
   private
     FServer: TInetServer;
     FPort: Word;
+    FFiles: TStringList;
     procedure HandleConnect(Sender: TObject; Data: TSocketStream);
     procedure Respond(const APath: string; AStream: TSocketStream);
   protected
@@ -25,17 +26,51 @@ type
     constructor Create;
     destructor Destroy; override;
     procedure Stop;
+    { Publica um conteúdo. Deve ser chamado entre requisições. }
+    procedure Publish(const APath, AContent: string);
     function URL(const APath: string): string;
   end;
 
+{ Porta de 127.0.0.1 em que é possível escutar. O Windows reserva faixas
+  inteiras, e execuções simultâneas não podem disputar a mesma porta. }
+function FindFreePort: Word;
+
 implementation
+
+uses
+  base64;
+
+function FindFreePort: Word;
+const
+  FirstPort = 20000;
+  PortCount = 25000;
+var
+  Attempt: Integer;
+  Probe: TInetServer;
+begin
+  for Attempt := 0 to 99 do
+  begin
+    Result := FirstPort + (GetProcessID * 7 + Attempt * 251) mod PortCount;
+    Probe := TInetServer.Create('127.0.0.1', Result);
+    try
+      try
+        Probe.Bind;
+        Exit;
+      except
+        on E: ESocketError do ; // ocupada ou reservada: tenta a próxima
+      end;
+    finally
+      Probe.Free;
+    end;
+  end;
+  raise Exception.Create('Nenhuma porta livre para os testes');
+end;
 
 constructor TRawServer.Create;
 begin
-  // Porta por processo, fora da faixa usada em TestUpdateManager
-  FPort := 40000 + GetProcessID mod 9000;
+  FFiles := TStringList.Create;
+  FPort := FindFreePort;
   FServer := TInetServer.Create('127.0.0.1', FPort);
-  FServer.ReuseAddress := True;
   FServer.OnConnect := @HandleConnect;
   FServer.Bind;
   FServer.Listen;
@@ -46,6 +81,12 @@ destructor TRawServer.Destroy;
 begin
   inherited Destroy;
   FServer.Free;
+  FFiles.Free;
+end;
+
+procedure TRawServer.Publish(const APath, AContent: string);
+begin
+  FFiles.Values[APath] := EncodeStringBase64(AContent);
 end;
 
 procedure TRawServer.Execute;
@@ -140,6 +181,7 @@ begin
         Send(FileContent);
       end;
     'noresponse': ;
+    'hang': WaitClientClose;
     '404': Send('HTTP/1.1 404 Not Found'#13#10'Content-Length: 4'#13#10#13#10'erro');
     'redirect': Send('HTTP/1.1 302 Found'#13#10'Location: ' + URL('ok') +
       #13#10'Content-Length: 3'#13#10#13#10'ir!');
@@ -167,6 +209,12 @@ begin
         Send('zz'#13#10'lixo');
       end;
     'lines': SendWithLength('9.9.9'#13#10'segunda linha', 20);
+  else
+    if FFiles.IndexOfName(APath) >= 0 then
+      SendWithLength(DecodeStringBase64(FFiles.Values[APath]),
+        Length(DecodeStringBase64(FFiles.Values[APath])))
+    else
+      Send('HTTP/1.1 404 Not Found'#13#10'Content-Length: 0'#13#10#13#10);
   end;
 end;
 

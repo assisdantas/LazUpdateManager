@@ -20,7 +20,7 @@ function TryParseVersion(const AText: string; out AVersion: TVersionNumber): Boo
 function CompareVersionNumbers(const A, B: TVersionNumber): Integer;
 
 { Lê a versão gravada nos recursos de um arquivo. Devolve False se não houver
-  informação de versão ou se a plataforma não oferecer esse recurso. }
+  informação de versão. Fora do Windows, só lê o próprio executável. }
 function TryGetFileVersion(const AFileName: UnicodeString; out AVersion: string): Boolean;
 
 { Caminho completo do executável em execução. }
@@ -29,7 +29,7 @@ function ExecutableFileName: UnicodeString;
 implementation
 
 uses
-  {$IFDEF WINDOWS}Windows,{$ENDIF} SysUtils;
+  {$IFDEF WINDOWS}Windows,{$ELSE}fileinfo, versiontypes,{$ENDIF} SysUtils;
 
 function TryParseVersion(const AText: string; out AVersion: TVersionNumber): Boolean;
 var
@@ -134,9 +134,25 @@ begin
 end;
 {$ELSE}
 function TryGetFileVersion(const AFileName: UnicodeString; out AVersion: string): Boolean;
+var
+  Info: TVersionInfo;
+  Version: TFileProductVersion;
 begin
   AVersion := '';
   Result := False;
+  // Só o próprio executável, cujos recursos já estão carregados
+  if (AFileName <> ExecutableFileName) or
+    (FindResource(HInstance, MakeIntResource(1), RT_VERSION) = 0) then
+    Exit;
+  Info := TVersionInfo.Create;
+  try
+    Info.Load(HInstance);
+    Version := Info.FixedInfo.FileVersion;
+    AVersion := Format('%d.%d.%d.%d', [Version[0], Version[1], Version[2], Version[3]]);
+    Result := True;
+  finally
+    Info.Free;
+  end;
 end;
 
 function ExecutableFileName: UnicodeString;

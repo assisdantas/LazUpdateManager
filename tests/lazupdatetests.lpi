@@ -51,6 +51,21 @@
         <UnitName Value="TestDownload"/>
       </Unit>
       <Unit>
+        <Filename Value="testmanifest.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="TestManifest"/>
+      </Unit>
+      <Unit>
+        <Filename Value="testasync.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="TestAsync"/>
+      </Unit>
+      <Unit>
+        <Filename Value="testinstall.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="TestInstall"/>
+      </Unit>
+      <Unit>
         <Filename Value="rawserver.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="RawServer"/>

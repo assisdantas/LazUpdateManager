@@ -21,6 +21,12 @@ link*.res
 *.dbg
 *.dSYM/
 *.app/
+tests/*-linux
+tools/lazupdatetool
+demo/demo
+demo/demoserver
+demo/versao.txt
+.lazupdate/
 
 # Sessão e backups da IDE Lazarus
 *.lps
@@ -34,6 +40,8 @@ backup/
 heaptrc*.log
 test-results/
 tests/*.res
+tools/*.res
+demo/*.res
 
 # Temporários e logs
 *.tmp

@@ -105,7 +105,7 @@ var
   HSource, HDest: THandle;
 begin
   {$IFNDEF WINDOWS}
-  Ignore('Leitura de versão disponível apenas no Windows');
+  Ignore('Só o Windows lê a versão de outros arquivos');
   {$ENDIF}
   Folder := IncludeTrailingPathDelimiter(UnicodeString(GetTempDir(False))) +
     UnicodeString(Format('lazupdate-%d-', [GetProcessID])) + AFolder;
