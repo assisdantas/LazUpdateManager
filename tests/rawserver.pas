@@ -40,6 +40,11 @@ implementation
 uses
   base64;
 
+var
+  PortsTried: Integer = 0;
+
+{ Continua de onde a busca anterior parou: no Linux, uma porta já usada fica em
+  espera por um minuto. }
 function FindFreePort: Word;
 const
   FirstPort = 20000;
@@ -50,7 +55,8 @@ var
 begin
   for Attempt := 0 to 99 do
   begin
-    Result := FirstPort + (GetProcessID * 7 + Attempt * 251) mod PortCount;
+    Result := FirstPort + (GetProcessID * 7 + PortsTried * 251) mod PortCount;
+    Inc(PortsTried);
     Probe := TInetServer.Create('127.0.0.1', Result);
     try
       try
