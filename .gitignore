@@ -33,6 +33,7 @@ backup/
 *.trc
 heaptrc*.log
 test-results/
+tests/*.res
 
 # Temporários e logs
 *.tmp

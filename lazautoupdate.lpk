@@ -29,6 +29,10 @@
         <HasRegisterProc Value="True"/>
         <UnitName Value="LazUpdateManager"/>
       </Item>
+      <Item>
+        <Filename Value="lazupdate.version.pas"/>
+        <UnitName Value="LazUpdate.Version"/>
+      </Item>
     </Files>
     <RequiredPkgs>
       <Item>

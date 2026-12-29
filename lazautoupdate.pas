@@ -8,7 +8,7 @@ unit LazAutoUpdate;
 interface
 
 uses
-  uformupdate, LazUpdateManager, LazarusPackageIntf;
+  uformupdate, LazUpdateManager, LazUpdate.Version, LazarusPackageIntf;
 
 implementation
 

@@ -5,7 +5,8 @@ unit LazUpdateManager;
 interface
 
 uses
-  Classes, SysUtils, fphttpclient, opensslsockets, openssl, LCLType, Dialogs, Windows, uformupdate, Forms;
+  Classes, SysUtils, fphttpclient, opensslsockets, openssl, LCLType, Dialogs, uformupdate, Forms,
+  LazUpdate.Version;
 
 type
   TDownloadFinishedEvent = procedure(Sender: TObject; const FilePath: string) of object;
@@ -29,7 +30,8 @@ type
       DownloadingForm: TfrmUpdates;
       FOnDownloadFinished: TDownloadFinishedEvent;
       FOnDownloadError: TDownloadErrorEvent;
-      function CompareVersions(const Version1, Version2: string): Integer;
+      function IsNewerVersion(const ANew, ACurrent: string): Boolean;
+      procedure ShowInvalidVersion(const AVersion: string);
 		  function ReadLatestVersion(const versionFileName: string): string;
 		  function ConvertToPercent(maxValue, curValue: real): string;
 		  function ConvertToMegabyte(curValue: real): Double;
@@ -75,50 +77,28 @@ end;
 
 { TLazUpdateManager }
 
-function TLazUpdateManager.CompareVersions(const Version1, Version2: string
-  ): Integer;
+function TLazUpdateManager.IsNewerVersion(const ANew, ACurrent: string): Boolean;
 var
-  Ver1List, Ver2List: TStringList;
-  I, MaxParts: Integer;
-  Part1, Part2: Integer;
+  NewNumber, CurrentNumber: TVersionNumber;
 begin
-  Result := 0; // Assume que as versões são iguais
+  Result := False;
+  if not TryParseVersion(ACurrent, CurrentNumber) then
+    ShowInvalidVersion(ACurrent)
+  else if TryParseVersion(ANew, NewNumber) then
+    Result := CompareVersionNumbers(NewNumber, CurrentNumber) > 0
+  else if ANew <> '' then // vazio: GetLatestVersion já tratou a falha
+    ShowInvalidVersion(ANew);
+end;
 
-  Ver1List := TStringList.Create;
-  Ver2List := TStringList.Create;
-
-  try
-    Ver1List.Delimiter := '.';
-    Ver1List.StrictDelimiter := True;
-    Ver1List.DelimitedText := Version1;
-
-    Ver2List.Delimiter := '.';
-    Ver2List.StrictDelimiter := True;
-    Ver2List.DelimitedText := Version2;
-
-    MaxParts := Max(Ver1List.Count, Ver2List.Count);
-
-    for I := 0 to MaxParts - 1 do
-    begin
-      if I < Ver1List.Count then
-        Part1 := StrToInt(Ver1List[I])
-      else
-        Part1 := 0;
-
-      if I < Ver2List.Count then
-        Part2 := StrToInt(Ver2List[I])
-      else
-        Part2 := 0;
-
-      if Part1 > Part2 then
-        Exit(1)
-      else if Part1 < Part2 then
-        Exit(-1);
-    end;
-  finally
-    Ver1List.Free;
-    Ver2List.Free;
-  end;
+procedure TLazUpdateManager.ShowInvalidVersion(const AVersion: string);
+const
+  MaxShown = 60;
+begin
+  if ShowMessageVerifyVersionError then
+    MessageDlg('',
+      MessageVerifyVersionError + #13 +
+      'Versão inválida: "' + Copy(AVersion, 1, MaxShown) + '"',
+      mtWarning, [mbOk], 0, mbOk);
 end;
 
 constructor TLazUpdateManager.Create(AOwner: TComponent);
@@ -127,28 +107,10 @@ begin
 end;
 
 function TLazUpdateManager.GetExeVersion: string;
-var
-  lwdVerInfoSize: longword;
-  lwdVerValueSize: longword;
-  lwdDummy: longword;
-  ptrVerInfo: pointer;
-  VersionsInformation: PVSFixedFileInfo;
 begin
-
-  lwdVerInfoSize := GetFileVersionInfoSize(PChar(ParamStr(0)), lwdDummy);
-  GetMem(ptrVerInfo, lwdVerInfoSize);
-  GetFileVersionInfo(PChar(ParamStr(0)), 0, lwdVerInfoSize, ptrVerInfo);
-  VerQueryValue (ptrVerInfo, '\', Pointer(VersionsInformation), lwdVerValueSize);
-
-  with VersionsInformation^ do
-  begin
-    Result := IntToStr(dwFileVersionMS shr 16);
-    Result := Result + '.'  + IntToStr(dwFileVersionMS and $FFFF);
-    Result := Result + '.'  + IntToStr(dwFileVersionLS shr 16);
-    Result := Result + '.'  + IntToStr(dwFileVersionLS and $FFFF);
-  end;
-
-  FreeMem(ptrVerInfo, lwdVerInfoSize);
+  // Vazio quando o executável não tem informação de versão
+  if not TryGetFileVersion(ExecutableFileName, Result) then
+    Result := '';
 end;
 
 function TLazUpdateManager.GetCurrentVersion: string;
@@ -161,6 +123,7 @@ var
   HTTPCliente: TFPHTTPClient;
   NewVersionFile: TFileStream;
 begin
+  Result := '';
   if (FVersionFileUrl = '') then
   begin
     MessageDlg('Atualização',
@@ -202,6 +165,7 @@ var
   FVersion: TextFile;
   FVersionLine: String;
 begin
+  Result := '';
   AssignFile(FVersion, VersionFileName);
   try
     Reset(FVersion);
@@ -216,14 +180,16 @@ begin
 end;
 
 function TLazUpdateManager.CheckForUpdates: boolean;
+var
+  ExeVersion: string;
 begin
-  CurrentVersion := GetExeVersion;
+  // Sem informação de versão no executável, vale o CurrentVersion da aplicação
+  ExeVersion := GetExeVersion;
+  if ExeVersion <> '' then
+    CurrentVersion := ExeVersion;
   LatestVersion := GetLatestVersion;
 
-  if CompareVersions(LatestVersion, CurrentVersion) > 0 then
-  begin
-    Result := True;
-  end;
+  Result := IsNewerVersion(LatestVersion, CurrentVersion);
 end;
 
 function TLazUpdateManager.ConvertToPercent(maxValue, curValue: real): string;
