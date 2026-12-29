@@ -39,7 +39,7 @@ Execução de 29/12/2026:
 
 Os ignorados tratam de recursos exclusivos da outra plataforma.
 
-No GitHub Actions, os 121 testes que existiam no commit `e8f2188` passaram ou foram ignorados pelo mesmo motivo, em Windows de 32 e 64 bits (Lazarus 4.8) e em Ubuntu 26.04. As mudanças posteriores a esse commit ainda não foram executadas lá.
+No GitHub Actions, os 122 testes tiveram o mesmo resultado no commit `9966885`, em Windows de 32 e 64 bits (Lazarus 4.8) e em Ubuntu 26.04. Depois dele, só a documentação mudou para a 1.0.0.
 
 ### Verificações manuais
 

@@ -13,7 +13,7 @@ Componente para Lazarus/Free Pascal que verifica, baixa, confere e instala atual
 
 O componente nunca instala nem executa um arquivo baixado sem que a aplicação peça.
 
-Versão em preparação: **1.0.0**, ainda não publicada. Veja o [histórico](CHANGELOG.md) e a [política de versões](docs/RELEASE.md#versionamento).
+Versão atual: **1.0.0**. Veja o [histórico](CHANGELOG.md) e a [política de versões](docs/RELEASE.md#versionamento).
 
 ## Requisitos
 

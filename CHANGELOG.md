@@ -2,7 +2,7 @@
 
 A partir da 1.0.0, o projeto segue o [Semantic Versioning 2.0.0](https://semver.org/lang/pt-BR/). Ver a [política de versões](docs/RELEASE.md#versionamento).
 
-## 1.0.0 (não publicada)
+## 1.0.0 (29/12/2026)
 
 Quem já usa o componente deve ler o [guia de migração](docs/MIGRATION.md).
 

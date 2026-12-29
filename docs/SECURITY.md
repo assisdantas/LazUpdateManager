@@ -46,4 +46,4 @@ O SHA-256 sozinho não prova a origem do pacote: quem controla o servidor troca 
 
 ## Relatar uma vulnerabilidade
 
-Não publique detalhes em uma issue. Use **Security > Report a vulnerability** no repositório, se disponível, ou abra uma issue sem detalhes pedindo um contato privado.
+Não publique detalhes em uma issue. Use **Security > Report a vulnerability** no repositório ou, se não puder, abra uma issue sem detalhes pedindo um contato privado.

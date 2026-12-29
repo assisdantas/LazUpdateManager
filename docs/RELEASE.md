@@ -49,11 +49,11 @@ Avaliação de 29/12/2026.
 | Demonstração funcional | Atendido | [Verificações manuais](TESTING.md#verificações-manuais) |
 | Nenhuma falha crítica conhecida | Atendido | [Limites conhecidos](SECURITY.md#limites-conhecidos) |
 
-### Pendências antes de publicar
+### Condições para criar a tag
 
-- [ ] A integração contínua passa no commit que será lançado
-- [ ] O canal privado para relatar vulnerabilidades está ativo em **Settings > Advanced Security > Private vulnerability reporting**
-- [ ] O proprietário do projeto autoriza expressamente a tag e o release
+- A integração contínua passa no commit que será lançado
+- O canal privado para relatar vulnerabilidades está ativo em **Settings > Advanced Security > Private vulnerability reporting**
+- O proprietário do projeto autoriza expressamente a tag e o release
 
 ### O que a 1.0.0 não garante
 
@@ -63,7 +63,7 @@ Os ambientes e as situações listados em [Não testado](TESTING.md#não-testado
 
 Só com autorização expressa do proprietário do projeto.
 
-1. Atualize a versão nos locais acima e troque "não publicada" pela data em `CHANGELOG.md`. Ajuste também a frase do `README.md`.
+1. Atualize a versão nos locais acima e registre as mudanças, com a data, em `CHANGELOG.md`.
 2. Execute `bash tests/run.sh` nas plataformas declaradas e registre o resultado em [TESTING.md](TESTING.md).
 3. Envie o commit e espere a integração contínua passar.
 4. Crie a tag anotada `vMAJOR.MINOR.PATCH` nesse commit.
