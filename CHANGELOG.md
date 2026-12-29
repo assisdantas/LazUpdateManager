@@ -1,6 +1,8 @@
 # Histórico de versões
 
-## Não publicado
+A partir da 1.0.0, o projeto segue o [Semantic Versioning 2.0.0](https://semver.org/lang/pt-BR/). Ver a [política de versões](docs/RELEASE.md#versionamento).
+
+## 1.0.0 (não publicada)
 
 Quem já usa o componente deve ler o [guia de migração](docs/MIGRATION.md).
 
@@ -15,6 +17,7 @@ Quem já usa o componente deve ler o [guia de migração](docs/MIGRATION.md).
 - Ferramenta `lazupdatetool`, para calcular hashes e assinar manifestos
 - Nova demonstração, com servidor local
 - Testes automatizados, integração contínua e documentação
+- Constante `LazUpdateManagerVersion`, com a versão do componente
 
 ### Corrigido
 
@@ -32,9 +35,10 @@ Quem já usa o componente deve ler o [guia de migração](docs/MIGRATION.md).
 
 ### Alterado
 
+- **Licença:** de GPL 3.0 para LGPL 3.0 ou posterior, com exceção de ligação; ver [LICENSING.md](docs/LICENSING.md)
 - No Windows, as DLLs do OpenSSL deixaram de ser necessárias
 - `LatestVersion` e `FileLength` são somente leitura
 
 ## 0.0.0.2
 
-Primeira versão no repositório: verificação por arquivo de texto e download com formulário de progresso.
+Primeira versão no repositório, sem release publicado e anterior à adoção do versionamento semântico: verificação por arquivo de texto e download com formulário de progresso.

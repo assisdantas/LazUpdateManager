@@ -1,6 +1,6 @@
 # Guia de migração
 
-Para quem usava o componente antes do manifesto, versão 0.0.0.2.
+Da versão 0.0.0.2, anterior ao manifesto, para a 1.0.0.
 
 ## O que continua igual
 
@@ -21,6 +21,8 @@ Todas as propriedades e todos os métodos antigos existem com o mesmo nome. `Ver
 | O arquivo `version` era criado na pasta atual | A versão é lida em memória | Nada |
 | O download seguia após fechar o formulário | Fechar cancela | Trate `OnCancelled`, se precisar |
 | Resposta sem tamanho conhecido era aceita | É recusada em `DownloadNewVersion` | Configure o servidor para enviar `Content-Length` |
+
+A licença passou da GPL 3.0 para a LGPL 3.0 ou posterior, com exceção de ligação; ver [LICENSING.md](LICENSING.md).
 
 O projeto `uupdateform`, que não compilava, foi substituído pela pasta `demo`.
 

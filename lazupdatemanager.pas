@@ -1,3 +1,9 @@
+{ LazUpdateManager
+  Copyright (C) 2025-2026 Assis Dantas
+  SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
+
+  Software livre, sem nenhuma garantia. Ver LICENSE e LICENSE-EXCEPTION. }
+
 unit LazUpdateManager;
 
 {$mode objfpc}{$H+}
@@ -7,6 +13,10 @@ interface
 uses
   Classes, SysUtils, LCLType, Dialogs, uformupdate, Forms,
   LazUpdate.Download, LazUpdate.Manifest, LazUpdate.Job, LazUpdate.Installer;
+
+const
+  { Versão do componente. Deve ser igual à do pacote, lazautoupdate.lpk. }
+  LazUpdateManagerVersion = '1.0.0';
 
 type
   TDownloadFinishedEvent = procedure(Sender: TObject; const FilePath: string) of object;

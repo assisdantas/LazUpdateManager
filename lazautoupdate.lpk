@@ -19,8 +19,8 @@
       </Other>
     </CompilerOptions>
     <Description Value="Verifica, baixa, confere e instala atualizações de aplicações Lazarus, com recuperação da versão anterior."/>
-    <License Value="GPL-3.0. Consulte o arquivo LICENSE."/>
-    <Version Build="2"/>
+    <License Value="LGPL-3.0-or-later WITH LGPL-3.0-linking-exception. Consulte LICENSE e LICENSE-EXCEPTION."/>
+    <Version Major="1"/>
     <Files>
       <Item>
         <Filename Value="uformupdate.pas"/>

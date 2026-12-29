@@ -1,3 +1,9 @@
+{ LazUpdateManager
+  Copyright (C) 2026 Assis Dantas
+  SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
+
+  Software livre, sem nenhuma garantia. Ver LICENSE e LICENSE-EXCEPTION. }
+
 unit TestVersion;
 
 {$mode objfpc}{$H+}
@@ -5,7 +11,8 @@ unit TestVersion;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry, LazUpdate.Version;
+  Classes, SysUtils, Laz2_DOM, Laz2_XMLRead, fpcunit, testregistry, LazUpdate.Version,
+  LazUpdateManager;
 
 type
   TTestVersion = class(TTestCase)
@@ -23,6 +30,7 @@ type
     procedure ReadsVersionFromNonAnsiPath;
     procedure FileWithoutVersionInfo;
     procedure MissingFile;
+    procedure PackageVersionMatchesConstant;
   end;
 
 implementation
@@ -173,6 +181,25 @@ var
   Version: string;
 begin
   AssertFalse(TryGetFileVersion('nao-existe.exe', Version));
+end;
+
+{ O Lazarus omite do pacote os números iguais a zero. }
+procedure TTestVersion.PackageVersionMatchesConstant;
+var
+  Document: TXMLDocument;
+  Version: TDOMElement;
+begin
+  ReadXMLFile(Document, ExtractFilePath(ParamStr(0)) + '../lazautoupdate.lpk');
+  try
+    Version := Document.DocumentElement.FindNode('Package').FindNode('Version') as TDOMElement;
+    AssertEquals(LazUpdateManagerVersion, Format('%d.%d.%d', [
+      StrToIntDef(Version.GetAttribute('Major'), 0),
+      StrToIntDef(Version.GetAttribute('Minor'), 0),
+      StrToIntDef(Version.GetAttribute('Release'), 0)]));
+    AssertEquals('o SemVer não tem o quarto número', '', Version.GetAttribute('Build'));
+  finally
+    Document.Free;
+  end;
 end;
 
 initialization

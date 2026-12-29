@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 Assis Dantas
+# SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
+#
 # Compila tudo e executa os testes. É o que a integração contínua executa.
 #
 #   tests/run.sh [opções do lazbuild]

@@ -1,3 +1,9 @@
+{ LazUpdateManager
+  Copyright (C) 2025-2026 Assis Dantas
+  SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
+
+  Software livre, sem nenhuma garantia. Ver LICENSE e LICENSE-EXCEPTION. }
+
 unit uformupdate;
 
 {$mode objfpc}{$H+}

@@ -13,6 +13,8 @@ Componente para Lazarus/Free Pascal que verifica, baixa, confere e instala atual
 
 O componente nunca instala nem executa um arquivo baixado sem que a aplicação peça.
 
+Versão em preparação: **1.0.0**, ainda não publicada. Veja o [histórico](CHANGELOG.md) e a [política de versões](docs/RELEASE.md#versionamento).
+
 ## Requisitos
 
 Testado em:
@@ -20,7 +22,7 @@ Testado em:
 | Sistema | Lazarus | FPC |
 |---|---|---|
 | Windows 11, aplicação de 32 bits | 4.8 | 3.2.2 |
-| Windows 11, aplicação de 64 bits | 5.0RC1 | 3.2.2 |
+| Windows, aplicação de 64 bits | 4.8 e 5.0RC1 | 3.2.2 |
 | Ubuntu 26.04 x86_64, GTK2 | LCL 4.4 | 3.2.2 |
 
 Outras versões e sistemas podem funcionar, mas não foram testados. O macOS nunca foi testado.
@@ -125,7 +127,7 @@ Para abrir o formulário da demonstração na IDE, instale o pacote antes.
 ## Limitações
 
 - A instalação aceita só pacotes ZIP, em pastas nas quais a aplicação possa gravar. Não há pedido de elevação.
-- Versões precisam ser numéricas, com até quatro segmentos. Sufixos como `-beta` são recusados.
+- As versões da sua aplicação precisam ser numéricas, com até quatro segmentos. Sufixos como `-beta` são recusados.
 - Um download interrompido recomeça do zero.
 - Sem `ManifestURL`, no modo antigo, o arquivo baixado **não é conferido**.
 - As mensagens estão em português. As dos componentes visuais podem ser trocadas; as demais são `resourcestring` e aceitam tradução.
@@ -141,13 +143,19 @@ Para abrir o formulário da demonstração na IDE, instale o pacote antes.
 | [SECURITY.md](docs/SECURITY.md) | Proteções e responsabilidades |
 | [MIGRATION.md](docs/MIGRATION.md) | Mudanças para quem já usava o componente |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Organização do código e decisões |
+| [LICENSING.md](docs/LICENSING.md) | Alcance da licença e da exceção |
+| [RELEASE.md](docs/RELEASE.md) | Versionamento e critérios de lançamento |
 | [TESTING.md](docs/TESTING.md) | Como testar e o que foi testado |
 | [CHANGELOG.md](CHANGELOG.md) | Histórico de versões |
 
 ## Contribuições
 
-Relate problemas e sugestões nas [issues](https://github.com/assisdantas/LazUpdateManager/issues). Pull requests são bem-vindos; execute `bash tests/run.sh` antes de enviar.
+Relate problemas e sugestões nas [issues](https://github.com/assisdantas/LazUpdateManager/issues). Pull requests são bem-vindos; execute `bash tests/run.sh` antes de enviar e leia as [condições de licença](docs/LICENSING.md#contribuições).
 
 ## Licença
 
-[GPLv3](LICENSE). Avalie os efeitos dela antes de usar o componente em uma aplicação de código fechado.
+Copyright (C) 2025-2026 Assis Dantas
+
+[LGPL 3.0 ou posterior](LICENSE), com uma [exceção](LICENSE-EXCEPTION) que permite a ligação estática e dinâmica em aplicações independentes, inclusive proprietárias e comerciais. Identificador: `LGPL-3.0-or-later WITH LGPL-3.0-linking-exception`.
+
+Você não precisa publicar o código da sua aplicação, mas precisa avisar que ela usa o componente e incluir os textos das licenças. Mudanças no próprio componente, quando distribuídas, seguem a LGPL. Veja [o alcance e os limites](docs/LICENSING.md).

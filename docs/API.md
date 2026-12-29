@@ -1,6 +1,6 @@
 # Referência da API
 
-O componente é `TLazUpdateManager`, da unit `LazUpdateManager`.
+O componente é `TLazUpdateManager`, da unit `LazUpdateManager`. A constante `LazUpdateManagerVersion`, da mesma unit, informa a versão do componente. Não a confunda com `CurrentVersion`, que é a versão da sua aplicação.
 
 ## Propriedades
 

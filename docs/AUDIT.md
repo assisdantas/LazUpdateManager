@@ -57,11 +57,11 @@ O restante do documento descreve o commit auditado, e os números de linha se re
 | M8 | Corrigido: a pasta `demo` substitui o projeto que não compilava |
 | M9 | Corrigido: README reescrito |
 | B6 | Corrigido: autor, descrição e licença no pacote |
-| E3 | Testes concluídos; ver [TESTING.md](TESTING.md). A integração contínua está configurada, mas ainda não foi executada no GitHub |
+| E3 | Testes concluídos; ver [TESTING.md](TESTING.md). A integração contínua passou no GitHub em 29/12/2026, em Windows de 32 e 64 bits e em Ubuntu 26.04 |
 | E4 | Concluído: [CHANGELOG.md](../CHANGELOG.md) e ícone na paleta |
 | Etapa 5 | Concluída: `ApplyUpdate` troca os arquivos com backup, e a versão anterior volta em caso de falha; ver [INSTALL.md](INSTALL.md) |
 
-Dos 121 testes, 119 passaram em Windows de 32 e 64 bits (FPC 3.2.2) e 116 em Ubuntu 26.04 x86_64 (FPC 3.2.2, LCL 4.4, GTK2), sem falhas nem vazamento de memória. Os demais foram ignorados, por tratarem de recursos exclusivos da outra plataforma. O teste `installflow`, que atualiza uma aplicação real em execução e a encerra à força em cada etapa da troca, passou nos 10 cenários das três configurações. Disco cheio, proxy, macOS e outras distribuições não foram testados.
+Dos 122 testes, 120 passaram em Windows de 32 e 64 bits (FPC 3.2.2) e 117 em Ubuntu 26.04 x86_64 (FPC 3.2.2, LCL 4.4, GTK2), sem falhas nem vazamento de memória. Os demais foram ignorados, por tratarem de recursos exclusivos da outra plataforma. O teste `installflow`, que atualiza uma aplicação real em execução e a encerra à força em cada etapa da troca, passou nos 10 cenários das três configurações. Disco cheio, proxy, macOS e outras distribuições não foram testados.
 
 A validação de certificados foi verificada manualmente, em Windows de 32 e 64 bits e no Linux:
 
@@ -307,7 +307,7 @@ C1 agrava o quadro em 32 bits: uma versão mais antiga também é oferecida como
 
 ### Licença: decisão do mantenedor
 
-O projeto usa a GPLv3. Para componentes ligados ao executável, ela em geral exige que a aplicação distribuída também siga a GPL, o que conflita com o objetivo de uso em aplicações comerciais fechadas. Uma alternativa comum no ecossistema Lazarus é a LGPL com exceção de ligação estática. A mudança depende dos detentores dos direitos autorais e merece avaliação jurídica.
+No commit auditado, o projeto usa a GPLv3. Para componentes ligados ao executável, ela em geral exige que a aplicação distribuída também siga a GPL, o que conflita com o objetivo de uso em aplicações comerciais fechadas. Uma alternativa comum no ecossistema Lazarus é a LGPL com exceção de ligação estática. A mudança depende dos detentores dos direitos autorais e merece avaliação jurídica.
 
 ## 7. Melhorias recomendadas
 
@@ -344,8 +344,8 @@ A segurança vem em terceiro por dependência técnica, não por importância. *
 
 O mecanismo legado, baseado em arquivo de texto, e a API pública atual devem ser preservados. Mudanças inevitáveis vão para um guia de migração.
 
-### Decisões pendentes do mantenedor
+### Decisões do mantenedor
 
-1. **Licença:** manter a GPLv3 ou mudar para uma licença compatível com aplicações fechadas.
+1. **Licença:** decidido em 29/12/2026: LGPL 3.0 ou posterior, com exceção de ligação; ver [LICENSING.md](LICENSING.md).
 2. **Camada TLS:** decidido em 29/12/2026: API nativa no Windows. Nas demais plataformas, libcurl.
 3. **Autenticidade:** decidido em 29/12/2026: SHA-256 obrigatório no manifesto e assinatura opcional, com a chave de cada desenvolvedor.

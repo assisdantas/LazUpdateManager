@@ -17,7 +17,7 @@ Os testes usam servidores locais e não acessam a internet.
 
 | Conjunto | Testes | Cobertura |
 |---|---|---|
-| `testversion` | 9 | Comparação de versões, versões inválidas, leitura do executável |
+| `testversion` | 10 | Comparação de versões, versões inválidas, leitura do executável, versão do pacote igual à da constante |
 | `testupdatemanager` | 7 | Verificação pelo modo antigo, erros de servidor e de configuração |
 | `testdownload` | 26 | 404, 500, tempo limite, conexão interrompida, arquivo vazio, redirecionamentos, limite de tamanho, cancelamento, preservação do arquivo anterior |
 | `testmanifest` | 28 | SHA-256, assinatura, manifesto inválido ou adulterado, hash incorreto, nomes e endereços |
@@ -33,18 +33,21 @@ Execução de 29/12/2026:
 
 | Ambiente | Passaram | Ignorados | Falhas | `installflow` |
 |---|---|---|---|---|
-| Windows 11, 32 bits (Lazarus 4.8, FPC 3.2.2) | 119 | 2 | 0 | 10 de 10 |
-| Windows 11, 64 bits (Lazarus 5.0RC1, FPC 3.2.2) | 119 | 2 | 0 | 10 de 10 |
-| Ubuntu 26.04 x86_64 (LCL 4.4, GTK2, FPC 3.2.2) | 116 | 5 | 0 | 10 de 10 |
+| Windows 11, 32 bits (Lazarus 4.8, FPC 3.2.2) | 120 | 2 | 0 | 10 de 10 |
+| Windows 11, 64 bits (Lazarus 5.0RC1, FPC 3.2.2) | 120 | 2 | 0 | 10 de 10 |
+| Ubuntu 26.04 x86_64 (LCL 4.4, GTK2, FPC 3.2.2) | 117 | 5 | 0 | 10 de 10 |
 
 Os ignorados tratam de recursos exclusivos da outra plataforma.
+
+No GitHub Actions, os 121 testes que existiam no commit `e8f2188` passaram ou foram ignorados pelo mesmo motivo, em Windows de 32 e 64 bits (Lazarus 4.8) e em Ubuntu 26.04. As mudanças posteriores a esse commit ainda não foram executadas lá.
 
 ### Verificações manuais
 
 | Verificação | Ambiente | Resultado |
 |---|---|---|
-| Demonstração: verificar, baixar, instalar, reiniciar e confirmar | Windows 64 bits e Ubuntu | Funcionou |
+| Demonstração: verificar, baixar, instalar, reiniciar e confirmar | Windows 32 e 64 bits, Ubuntu | Funcionou |
 | Instalação do pacote na IDE, ícone na paleta e abertura do formulário da demonstração | Lazarus 5.0RC1 de 64 bits | Funcionou |
+| Instalação do pacote na IDE e abertura do formulário da demonstração | Lazarus 4.8 de 32 bits | Funcionou |
 | Validação de certificados em servidores reais | Windows 32 e 64 bits, Ubuntu | [Tabela na auditoria](AUDIT.md#andamento-das-correções) |
 | Assinatura criada em um sistema e conferida no outro | Windows e Ubuntu | Funcionou |
 
