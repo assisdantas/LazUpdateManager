@@ -1,0 +1,52 @@
+# Saída de compilação (Free Pascal / Lazarus)
+lib/
+*.o
+*.or
+*.ppu
+*.ppl
+*.a
+*.compiled
+*.rst
+*.rsj
+*.lrt
+ppas.bat
+ppas.sh
+link*.res
+
+# Binários gerados
+*.exe
+*.dll
+*.so
+*.dylib
+*.dbg
+*.dSYM/
+*.app/
+
+# Sessão e backups da IDE Lazarus
+*.lps
+backup/
+*.bak
+*.~*
+*~
+
+# Testes e relatórios de memória
+*.trc
+heaptrc*.log
+test-results/
+
+# Temporários e logs
+*.tmp
+*.part
+*.log
+
+# Chaves privadas de assinatura
+*.key
+*.pfx
+*.p12
+
+# Sistema operacional e editores
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/
+.idea/
